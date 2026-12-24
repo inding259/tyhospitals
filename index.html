@@ -123,6 +123,7 @@ body.panel-hidden .panel{display:none}
   box-shadow:0 2px 10px rgba(10,25,80,.18)}
 .panel-controls button.off{background:var(--blue);color:#fff}
 body.filters-hidden .filters{display:none}
+body.filters-hidden:not(.list-hidden) .list{padding-top:58px}
 body.list-hidden .list{display:none}
 body.panel-hidden .panel{display:none}
 .addr a{margin-left:10px;font-weight:700;white-space:nowrap}
@@ -140,6 +141,7 @@ header .head-row{display:flex;align-items:flex-start;justify-content:space-betwe
   border-radius:10px;padding:13px;font-size:16.5px;font-weight:700;cursor:pointer}
 @media (max-width:860px){
   .panel-controls{top:10px;left:10px}
+  body.filters-hidden:not(.list-hidden) .list{padding-top:14px}
   .panel-controls button{padding:9px 13px;font-size:15px}
   #map{height:46vh;min-height:300px}
   .modal{padding:18px}
@@ -194,8 +196,8 @@ header .head-row{display:flex;align-items:flex-start;justify-content:space-betwe
           </select></div>
         <div class="fee-range"><label for="feeMax">公布費用上限</label>
           <div class="fee-values" id="feeMaxVal">不限</div>
-          <input id="feeMax" type="range" min="0" max="20000" step="100" value="0" aria-label="公布費用上限，0 為不限">
-          <div class="fee-labels"><span>不限</span><span>20,000 元以上</span></div>
+          <input id="feeMax" type="range" min="0" max="20000" step="100" value="20000" aria-label="公布費用上限，最右為不限">
+          <div class="fee-labels"><span>0 元</span><span>不限</span></div>
           <label class="fee-nopub"><input id="feeNoPub" type="checkbox" checked>包含未公布費用</label>
         </div>
       </div>
@@ -247,9 +249,8 @@ function weekendMatch(plan, sel){
 }
 function feeMatch(plan, f){
   if(plan.fee === null) return f.feeNoPub;
-  if(!f.feeMax) return true;
-  const max = f.feeMax >= 20000 ? Infinity : f.feeMax;
-  return plan.fee <= max;
+  if(f.feeMax >= 20000) return true;
+  return plan.fee <= f.feeMax;
 }
 function planMatches(inst, plan, f){
   if(f.category && plan.category !== f.category) return false;
@@ -300,7 +301,9 @@ function renderList(rows){
     return;
   }
   $("list").innerHTML = rows.map(({inst, plans}) => {
-    const badges = [...new Set(plans.map(p => p.weekend))].map(weekendBadge).join("");
+    const rank = {"六日皆可":4,"週六可":3,"週日可":3,"僅平日":2,"未公布":1};
+    const best = plans.map(p => p.weekend).sort((a,b) => (rank[b]||0)-(rank[a]||0))[0];
+    const badges = weekendBadge(best);
     const mapsUrl = "https://www.google.com/maps/search/?api=1&query=" +
       encodeURIComponent(inst.name + " " + inst.address);
     return `<article class="card ${inst.code === selectedCode ? "active" : ""}"
@@ -466,12 +469,12 @@ for(const id of ["q","district","category","weekend","feeNoPub"])
   $(id).addEventListener("input", refresh);
 function syncFeeLabel(){
   const v = Number($("feeMax").value);
-  $("feeMaxVal").textContent = !v ? "不限" : (v >= 20000 ? "20,000 元以上" : v.toLocaleString() + " 元以下");
+  $("feeMaxVal").textContent = v >= 20000 ? "不限" : v.toLocaleString() + " 元以下";
 }
 $("feeMax").addEventListener("input", () => { syncFeeLabel(); refresh(); });
 $("reset").addEventListener("click", () => {
   for(const id of ["q","district","category","weekend"]) $(id).value = "";
-  $("feeMax").value = 0; $("feeNoPub").checked = true; syncFeeLabel();
+  $("feeMax").value = 20000; $("feeNoPub").checked = true; syncFeeLabel();
   selectedCode = null;
   refresh();
   map.flyTo({ center: [121.27, 24.97], zoom: 10.4 });
