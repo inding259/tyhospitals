@@ -435,6 +435,23 @@ function updateMapData(rows){
   if(map.getLayer("point-selected"))
     map.setFilter("point-selected", ["==", ["get", "code"], selectedCode || ""]);
 }
+function popupHtml(inst, plans){
+  const feeList = plans.filter(p => p.fee !== null).map(p => p.fee);
+  const feeText = feeList.length
+    ? "公布費用 " + Math.min(...feeList).toLocaleString() +
+      (Math.max(...feeList) !== Math.min(...feeList)
+        ? "–" + Math.max(...feeList).toLocaleString() : "") + " 元"
+    : "費用未公布";
+  const rank = {"六日皆可":4,"週六可":3,"週日可":3,"僅平日":2,"未公布":1};
+  const weekend = plans.map(p => p.weekend).sort((a,b) => (rank[b]||0)-(rank[a]||0))[0] || "未公布";
+  const mapsUrl = "https://www.google.com/maps/search/?api=1&query=" +
+    encodeURIComponent(inst.name + " " + inst.address);
+  return `<div class="popup"><h3>${esc(inst.name)}</h3>
+    <p>${esc(inst.address)} <a href="${mapsUrl}" target="_blank" rel="noopener">路線規劃</a></p>
+    <p class="muted">電話：${esc(inst.phone)} <a href="tel:${esc(inst.phone.replace(/[^0-9+]/g, ""))}">撥打電話</a></p>
+    <p>${esc(feeText)}<br>假日健檢：${esc(weekend)}</p>
+    <p class="muted">詳細方案見列表，時段與費用僅供參考，請以院所公告為準。</p></div>`;
+}
 function focusInstitution(code, fly){
   selectedCode = code;
   const inst = DATA.find(d => d.code === code);
