@@ -11,7 +11,7 @@
 :root{
   --blue:#2447c5; --blue-dark:#17307f; --blue-soft:#e8eeff; --ink:#17233f;
   --muted:#5b6a8c; --line:#d7e0f5; --bg:#f4f7ff; --card:#fff;
-  --green:#0c7a4d; --green-bg:#e2f5ec; --amber:#9a6200; --amber-bg:#fff3d6;
+  --green:#ff1aff; --green-bg:#ffe6ff; --amber:#9a6200; --amber-bg:#fff3d6;
   --red:#b3261e; --red-bg:#fdeceb;
 }
 *{box-sizing:border-box}
@@ -217,7 +217,7 @@ header .head-row{display:flex;align-items:flex-start;justify-content:space-betwe
   </section>
   <div id="map" aria-label="桃園市醫療院所地圖"></div>
   <div class="map-legend" aria-label="地圖圖例">
-    <div><span class="dot" style="background:#0c7a4d"></span>假日可健檢</div>
+    <div><span class="dot" style="background:#ff1aff"></span>假日可健檢</div>
     <div><span class="dot" style="background:#2447c5"></span>僅平日</div>
     <div><span class="dot" style="background:#9aa3b2"></span>未公布</div>
   </div>
@@ -396,7 +396,7 @@ map.on("load", () => {
     filter: ["!", ["has", "point_count"]],
     paint: {
       "circle-color": ["match", ["get", "weekendClass"],
-        "weekend", "#0c7a4d", "unknown", "#9aa3b2", "#2447c5"],
+        "weekend", "#ff1aff", "unknown", "#9aa3b2", "#2447c5"],
       "circle-radius": 13,
       "circle-stroke-width": 3, "circle-stroke-color": "#ffffff"
     }
