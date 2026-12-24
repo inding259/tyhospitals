@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>桃園市認可醫療院所健檢查詢</title>
+<meta name="description" content="查詢桃園市勞工體格及健康檢查認可醫療院所的位置、健檢方案、公布費用與假日健檢資訊。">
+<link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<style>
+:root{
+  --blue:#2447c5; --blue-dark:#17307f; --blue-soft:#e8eeff; --ink:#17233f;
+  --muted:#5b6a8c; --line:#d7e0f5; --bg:#f4f7ff; --card:#fff;
+  --green:#0c7a4d; --green-bg:#e2f5ec; --amber:#9a6200; --amber-bg:#fff3d6;
+  --red:#b3261e; --red-bg:#fdeceb;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
+  font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif}
+a{color:var(--blue)}
+header{background:linear-gradient(135deg,var(--blue-dark),var(--blue));color:#fff;
+  padding:18px 20px 14px}
+header h1{margin:0 0 6px;font-size:24px;letter-spacing:.02em}
+header p{margin:0;font-size:14px;opacity:.92;line-height:1.6}
+header .meta{margin-top:8px;font-size:12.5px;opacity:.85}
+.notice{background:#fff8e1;border-bottom:1px solid #f0dfae;color:#5c4a12;
+  padding:10px 20px;font-size:13.5px;line-height:1.7}
+.notice strong{color:#7a5b00}
+.layout{display:flex;align-items:stretch;height:calc(100vh - 150px);min-height:560px}
+.panel{width:460px;max-width:46vw;display:flex;flex-direction:column;background:var(--bg);
+  border-right:1px solid var(--line)}
+.filters{padding:14px 16px 10px;background:#fff;border-bottom:1px solid var(--line)}
+.filters .row{display:flex;gap:8px;margin-bottom:8px}
+.filters input[type=search],.filters select{flex:1;min-width:0;padding:9px 10px;
+  border:1px solid var(--line);border-radius:8px;font-size:14px;background:#fff;color:var(--ink)}
+.filters label{font-size:12px;color:var(--muted);display:block;margin:0 0 4px}
+.field{flex:1;min-width:0}
+.count{font-size:13px;color:var(--muted);padding:2px 2px 4px}
+.count b{color:var(--blue-dark)}
+.reset{background:none;border:1px solid var(--line);border-radius:8px;padding:8px 12px;
+  font-size:13px;cursor:pointer;color:var(--blue-dark)}
+.reset:hover{background:var(--blue-soft)}
+.list{overflow-y:auto;padding:12px 14px 20px;flex:1}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;
+  padding:13px 14px;margin-bottom:10px;cursor:pointer;transition:border-color .15s,box-shadow .15s}
+.card:hover{border-color:var(--blue);box-shadow:0 2px 10px rgba(36,71,197,.12)}
+.card.active{border-color:var(--blue);box-shadow:0 0 0 2px var(--blue-soft)}
+.card h3{margin:0 0 4px;font-size:16px;color:var(--blue-dark)}
+.card .addr{font-size:13px;color:var(--muted);line-height:1.55}
+.card .links{font-size:13px;margin-top:5px;display:flex;gap:14px;flex-wrap:wrap}
+.badge{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;
+  padding:2px 9px;margin:6px 6px 0 0}
+.badge.sat{background:var(--green-bg);color:var(--green)}
+.badge.weekday{background:var(--red-bg);color:var(--red)}
+.badge.unknown{background:var(--amber-bg);color:var(--amber)}
+.badge.district{background:var(--blue-soft);color:var(--blue-dark)}
+.plans{margin-top:9px;border-top:1px dashed var(--line);padding-top:8px}
+.plan{display:flex;justify-content:space-between;gap:10px;padding:5px 0;font-size:13.5px;
+  border-bottom:1px dotted #eef2fc}
+.plan:last-child{border-bottom:none}
+.plan .pname{line-height:1.5}
+.plan .pcat{color:var(--muted);font-size:12px}
+.plan .pfee{font-weight:700;color:var(--blue-dark);white-space:nowrap;text-align:right}
+.plan .pweek{font-size:12px;font-weight:400}
+.plan .pnote{font-size:12px;color:var(--muted);line-height:1.55;margin-top:2px}
+.empty{padding:30px 10px;text-align:center;color:var(--muted);font-size:14px;line-height:1.8}
+#map{flex:1;min-width:0;background:#e8eeff}
+.pin{width:26px;height:26px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);
+  background:var(--blue);border:2.5px solid #fff;box-shadow:0 2px 7px rgba(10,25,80,.45);
+  cursor:pointer;position:relative}
+.pin::after{content:"";position:absolute;inset:6px;background:#fff;border-radius:50%}
+.pin.weekend{background:var(--green)}
+.pin.selected{background:#e65100;z-index:5}
+.maplibregl-popup-content{border-radius:12px;padding:14px 16px;max-width:300px;
+  font-family:inherit;box-shadow:0 6px 24px rgba(10,25,80,.25)}
+.popup h3{margin:0 0 5px;font-size:15.5px;color:var(--blue-dark)}
+.popup p{margin:3px 0;font-size:13px;line-height:1.6;color:var(--ink)}
+.popup .muted{color:var(--muted)}
+footer{padding:18px 20px 28px;background:#fff;border-top:1px solid var(--line);
+  font-size:13.5px;line-height:1.85;color:#33415e}
+footer h2{font-size:16px;color:var(--blue-dark);margin:0 0 8px}
+footer ul{margin:6px 0;padding-left:20px}
+.official{display:inline-block;margin-top:10px;background:var(--blue);color:#fff;
+  text-decoration:none;font-weight:700;border-radius:9px;padding:10px 16px;font-size:14px}
+.official:hover{background:var(--blue-dark)}
+@media (max-width:860px){
+  .layout{flex-direction:column;height:auto}
+  #map{height:52vh;min-height:340px;order:-1;flex:none}
+  .panel{width:auto;max-width:none;border-right:none}
+  .list{overflow:visible}
+  header h1{font-size:20px}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>桃園市認可醫療院所健檢查詢</h1>
+  <p>桃園市「一般健檢」目前有效認可醫療院所的位置、公布健檢方案、費用與假日（週六、週日）健檢資訊，點地圖上的標記或左側列表即可查看。</p>
+  <p class="meta">資料查證日期：2026-12-23　·　版本：2026-12-24　·　共 <span id="totalInst">33</span> 家院所</p>
+</header>
+<div class="notice"><strong>注意事項：</strong>本頁所列認可醫療院所、可健檢時段、方案及費用均整理自公開資訊，<strong>僅供參考</strong>，實際認可狀態、檢查項目、費用與可預約時段請以各醫療院所及主管機關最新公告為準，出發前請先電話確認。</div>
+
+<div class="layout">
+  <section class="panel" aria-label="查詢與列表">
+    <div class="filters">
+      <div class="row">
+        <div class="field"><label for="q">關鍵字查詢（院所、地址、方案）</label>
+          <input id="q" type="search" placeholder="例如：中壢、勞工、長庚"></div>
+      </div>
+      <div class="row">
+        <div class="field"><label for="district">行政區</label><select id="district"></select></div>
+        <div class="field"><label for="category">方案類別</label><select id="category"></select></div>
+      </div>
+      <div class="row">
+        <div class="field"><label for="weekend">假日健檢（週六、週日）</label>
+          <select id="weekend">
+            <option value="">全部</option>
+            <option value="sat">週六可（含六日皆可）</option>
+            <option value="sun">週日可（含六日皆可）</option>
+            <option value="weekday">僅平日</option>
+            <option value="unknown">未公布</option>
+          </select></div>
+        <div class="field"><label for="fee">公布費用</label>
+          <select id="fee">
+            <option value="">全部</option>
+            <option value="0-1000">1,000 元以下</option>
+            <option value="1001-3500">1,001–3,500 元</option>
+            <option value="3501-10000">3,501–10,000 元</option>
+            <option value="10001-99999999">10,000 元以上</option>
+            <option value="none">未公布費用</option>
+          </select></div>
+      </div>
+      <div class="row" style="align-items:center">
+        <div class="count" id="count"></div>
+        <button class="reset" id="reset" type="button">清除篩選</button>
+      </div>
+    </div>
+    <div class="list" id="list"></div>
+  </section>
+  <div id="map" aria-label="桃園市醫療院所地圖"></div>
+</div>
+
+<footer>
+  <h2>使用說明與注意事項</h2>
+  <ul>
+    <li>本頁院所名單依勞動部職業安全衛生署查詢條件「桃園市＋一般健檢＋目前有效認可」整理，認可狀態可能異動，請至官方查詢頁確認最新名單。</li>
+    <li>方案與費用為各院所公開頁面公布內容；標示「未公布」僅表示公開頁面未見，不代表該院所未提供該項服務。</li>
+    <li>假日健檢依方案類別判定：必須健檢本身於週六或週日可辦理，一般門診假日看診不列入。假日名額、預約方式與受理時間請先向院所確認。</li>
+    <li>部分費用來源為第三方轉載、已逾效期文件或舊收費表，頁面已於備註標明，實際收費以院所現場公告為準；加做項目、報告郵寄等可能另行收費。</li>
+    <li>地圖座標依院所地址定位，為約略位置；院所有多個地址時以第一個地址標示，前往前請確認健檢辦理地點。</li>
+    <li>本頁為公開資訊整理，非官方網站；資料查證日期為 2026-12-23，之後院所公告如有變更，本頁內容可能與實際情形不同。</li>
+  </ul>
+  <a class="official" href="https://hrpts.osha.gov.tw/Home/CertifiedHospInfoSearch" target="_blank" rel="noopener">勞工體格及健康檢查認可醫療機構查詢（官方）</a>
+  <p style="color:var(--muted);font-size:12.5px;margin-top:14px">地圖資料 © OpenStreetMap contributors，底圖由 OpenFreeMap 提供。</p>
+</footer>
+
+<script>
+const DATA = [{"code": "1532011154", "name": "敏盛綜合醫院", "phone": "03-3337520", "address": "桃園市桃園區經國路168號、桃園區三民路三段106號", "district": "桃園區", "lat": 25.01631, "lng": 121.30617, "plans": [{"category": "勞工一般健檢", "name": "新進人員勞工體格檢查", "feeText": "1,000元", "fee": 1000, "weekend": "週六可", "weekendNote": "B1健康管理中心週一至週六08:30-11:00，週二、三、五13:30-16:00；第三方資料載免預約，週日休診", "summary": "依勞工健康保護規則，新進人員", "note": "第三方UpToGo頁面確認，與已知摘要一致；經國院區地下一樓健康管理中心", "status": "有公布費用", "sourceType": "官方", "sourceTitle": "健檢中心-國人健檢", "sourceUrl": "https://www.e-ms.com.tw/physical-examination-center/", "weekendSourceUrl": "https://uptogo.com.tw/%e5%81%a5%e5%ba%b7/%e6%a1%83%e5%9c%92%e4%b8%80%e8%88%ac%e9%ab%94%e6%aa%a2%e8%b2%bb%e7%94%a8%ef%bc%9f/", "pageDate": ""}, {"category": "勞工一般健檢", "name": "在職定期勞工健康檢查", "feeText": "1,200元", "fee": 1200, "weekend": "週六可", "weekendNote": "B1健康管理中心週一至週六08:30-11:00，週二、三、五13:30-16:00；第三方資料載免預約，週日休診", "summary": "依勞工健康保護規則，在職定期檢查", "note": "第三方UpToGo頁面確認，與已知摘要一致；同頁勞工特殊檢查未公布費用", "status": "有公布費用", "sourceType": "官方", "sourceTitle": "健檢中心-國人健檢", "sourceUrl": "https://www.e-ms.com.tw/physical-examination-center/", "weekendSourceUrl": "https://uptogo.com.tw/%e5%81%a5%e5%ba%b7/%e6%a1%83%e5%9c%92%e4%b8%80%e8%88%ac%e9%ab%94%e6%aa%a2%e8%b2%bb%e7%94%a8%ef%bc%9f/", "pageDate": ""}]}, {"code": "1532100049", "name": "聯新國際醫院", "phone": "034941234", "address": "桃園市平鎮區廣泰路７７號", "district": "平鎮區", "lat": 24.94612, "lng": 121.20496, "plans": [{"category": "公教健檢", "name": "健康99-全國公教健檢4500元專案", "feeText": "4,500元", "fee": 4500, "weekend": "僅平日", "weekendNote": "健康99公教專案週一至週五上午，需預約；該院勞工體檢另為週一至週六08:00-11:00", "summary": "", "note": "官方頁列A.全方位綜合套組、B.消化性潰瘍套組、C.胸部電腦斷層套組；同行眷屬適用，專案時間週一至週五上午。；方案年度2024～2025，現行適用未確認；未查得本院勞工/自費費用", "status": "有公布費用", "sourceType": "第三方轉載", "sourceTitle": "聯新國際醫院2024～2025健康99公教健檢專案", "sourceUrl": "https://www.tcjh.tyc.edu.tw/uploads/1707956544902ksBaWJpX.pdf", "weekendSourceUrl": "https://www.landseedhospital.com.tw/tw/guide/manage/%E5%8B%9E%E5%B7%A5%E5%81%A5%E5%BA%B7%E6%AA%A2%E6%9F%A5", "pageDate": "2024-02-08"}, {"category": "公教健檢", "name": "健康99-全國公教健檢7000元專案", "feeText": "7,000元", "fee": 7000, "weekend": "僅平日", "weekendNote": "健康99公教專案週一至週五上午，需預約；該院勞工體檢另為週一至週六08:00-11:00", "summary": "", "note": "官方頁列D.腸胃道檢查套組、E.心血管功能套組、F.肺癌檢查套組、超值G專案-免空腹快速檢查；同行眷屬適用，專案時間週一至週五上午。；方案年度2024～2025，現行適用未確認；未查得本院勞工/自費費用", "status": "有公布費用", "sourceType": "第三方轉載", "sourceTitle": "聯新國際醫院2024～2025健康99公教健檢專案", "sourceUrl": "https://www.tcjh.tyc.edu.tw/uploads/1707956544902ksBaWJpX.pdf", "weekendSourceUrl": "https://www.landseedhospital.com.tw/tw/guide/manage/%E5%8B%9E%E5%B7%A5%E5%81%A5%E5%BA%B7%E6%AA%A2%E6%9F%A5", "pageDate": "2024-02-08"}, {"category": "公教健檢", "name": "健康99-全國公教健檢16000元專案", "feeText": "16,000元", "fee": 16000, "weekend": "僅平日", "weekendNote": "健康99公教專案週一至週五上午，需預約；該院勞工體檢另為週一至週六08:00-11:00", "summary": "", "note": "官方公教4500頁未列16000元細項套組名稱；16000元專案由學校轉載醫院函（2024-2025及2026-2028年度）確認存在，具體套組名稱未於本次查得頁面公布。；方案年度2024～2025，現行適用未確認；未查得本院勞工/自費費用", "status": "有公布費用", "sourceType": "第三方轉載", "sourceTitle": "聯新國際醫院2024～2025健康99公教健檢專案", "sourceUrl": "https://www.tcjh.tyc.edu.tw/uploads/1707956544902ksBaWJpX.pdf", "weekendSourceUrl": "https://www.landseedhospital.com.tw/tw/guide/manage/%E5%8B%9E%E5%B7%A5%E5%81%A5%E5%BA%B7%E6%AA%A2%E6%9F%A5", "pageDate": "2024-02-08"}]}, {"code": "0132010014", "name": "衛生福利部桃園醫院", "phone": "03-3699721", "address": "桃園市桃園區中山路１４９２號", "district": "桃園區", "lat": 24.97724, "lng": 121.2682, "plans": [{"category": "其他", "name": "求職體檢", "feeText": "未公布", "fee": null, "weekend": "僅平日", "weekendNote": "官方體檢須知明寫體檢請掛「體檢門診」（現場掛號），掛號時間週一至週五上午08:00~11:30、下午13:00~16:00；體檢服務頁另載體檢時間每週一至週五上午9:00~12:00、下午02:00~4:00，未列週六、週日體檢時段。", "summary": "", "note": "已知摘要為求職體檢未公布費用，官方體檢服務頁未見求職體檢費用，fee_ntd填null。；未見費用金額", "status": "有方案未公布費用", "sourceType": "官方", "sourceTitle": "本院可受理汽機車駕照體檢", "sourceUrl": "https://www.tygh.mohw.gov.tw/?aid=301&pid=0&page_name=detail&iid=676", "weekendSourceUrl": "https://www.tygh.mohw.gov.tw/?aid=58&pid=98&page_name=detail&iid=8", "pageDate": "2018-02-26"}]}, {"code": "0132110519", "name": "衛生福利部桃園醫院新屋分院", "phone": "(03)4971989", "address": "桃園市新屋區新屋里14鄰新福二路６號", "district": "新屋區", "lat": 24.96985, "lng": 121.10719, "plans": [{"category": "自費健檢", "name": "高階健檢中心", "feeText": "未公布", "fee": null, "weekend": "未公布", "weekendNote": "官方高階健檢中心頁僅載報到時間依檢查注意事項指示、報到地點B1高階健檢櫃台及報告於健檢後14個工作天（不含假日）完成，未公布健檢辦理星期或週六、週日服務時間；查得之週六資訊為一般門診掛號時間，非健檢本身，不能判定假日可健檢。", "summary": "", "note": "已知摘要為高階健檢中心未公布費用；官方頁未列方案名稱明細與費用。；未公布套餐名稱與費用", "status": "有方案未公布費用", "sourceType": "官方", "sourceTitle": "高階健康檢查中心", "sourceUrl": "https://sw.tygh.mohw.gov.tw/?aid=83&pid=131", "weekendSourceUrl": "https://sw.tygh.mohw.gov.tw/?aid=83&pid=131", "pageDate": "2026-12-03"}]}, {"code": "0532090029", "name": "國軍桃園總醫院附設民眾診療服務處", "phone": "03-4704211", "address": "桃園市龍潭區中興里中興路１６８號", "district": "龍潭區", "lat": 24.87689, "lng": 121.23509, "plans": [{"category": "公教健檢", "name": "方案（7,000元）", "feeText": "7,000元", "fee": 7000, "weekend": "僅平日", "weekendNote": "官方體檢中心頁明列一般民眾體檢、成人健康檢查、特約廠商體檢、預防職業病健康檢查均為每週二、三、五上午08:00-11:00（自115年10月1日起下午場次暫無開放）；外籍人士體檢每週二、三、五08:00-10:00、14:00-15:00採預約制；整合性篩檢第二階段每週一至週五下午14:00-16:00。未列週六、週日健檢時段，國定假日暫停受理。", "summary": "一覽表未列項目", "note": "桃園市政府115年至116年健康檢查優惠方案一覽表列國軍桃園總醫院7,000元方案，方案名稱未公布；適用市府員工及眷屬，115/1/1-116/12/31；未查得勞工/自費費用", "status": "有公布費用", "sourceType": "第三方轉載", "sourceTitle": "桃園市政府115年至116年健康檢查優惠方案暨醫療機構一覽表", "sourceUrl": "https://www.tcjh.tyc.edu.tw/uploads/1765336894582SseBon2j.pdf", "weekendSourceUrl": "https://www.aftygh.gov.tw/special_area/sn6/", "pageDate": ""}, {"category": "公教健檢", "name": "方案（8,000元）", "feeText": "8,000元", "fee": 8000, "weekend": "僅平日", "weekendNote": "官方體檢中心頁明列一般民眾體檢、成人健康檢查、特約廠商體檢、預防職業病健康檢查均為每週二、三、五上午08:00-11:00（自115年10月1日起下午場次暫無開放）；外籍人士體檢每週二、三、五08:00-10:00、14:00-15:00採預約制；整合性篩檢第二階段每週一至週五下午14:00-16:00。未列週六、週日健檢時段，國定假日暫停受理。", "summary": "", "note": "桃園市政府115年至116年健康檢查優惠方案一覽表列8,000元方案，方案名稱未公布；適用市府員工及眷屬，115/1/1-116/12/31；未查得勞工/自費費用", "status": "有公布費用", "sourceType": "第三方轉載", "sourceTitle": "桃園市政府115年至116年健康檢查優惠方案暨醫療機構一覽表", "sourceUrl": "https://www.tcjh.tyc.edu.tw/uploads/1765336894582SseBon2j.pdf", "weekendSourceUrl": "https://www.aftygh.gov.tw/special_area/sn6/", "pageDate": ""}, {"category": "公教健檢", "name": "方案（16,000元）", "feeText": "16,000元", "fee": 16000, "weekend": "僅平日", "weekendNote": "官方體檢中心頁明列一般民眾體檢、成人健康檢查、特約廠商體檢、預防職業病健康檢查均為每週二、三、五上午08:00-11:00（自115年10月1日起下午場次暫無開放）；外籍人士體檢每週二、三、五08:00-10:00、14:00-15:00採預約制；整合性篩檢第二階段每週一至週五下午14:00-16:00。未列週六、週日健檢時段，國定假日暫停受理。", "summary": "", "note": "桃園市政府115年至116年健康檢查優惠方案一覽表列16,000元方案，方案名稱未公布；適用市府員工及眷屬，115/1/1-116/12/31；未查得勞工/自費費用", "status": "有公布費用", "sourceType": "第三方轉載", "sourceTitle": "桃園市政府115年至116年健康檢查優惠方案暨醫療機構一覽表", "sourceUrl": "https://www.tcjh.tyc.edu.tw/uploads/1765336894582SseBon2j.pdf", "weekendSourceUrl": "https://www.aftygh.gov.tw/special_area/sn6/", "pageDate": ""}, {"category": "公教健檢", "name": "方案（32,000元）", "feeText": "32,000元", "fee": 32000, "weekend": "僅平日", "weekendNote": "官方體檢中心頁明列一般民眾體檢、成人健康檢查、特約廠商體檢、預防職業病健康檢查均為每週二、三、五上午08:00-11:00（自115年10月1日起下午場次暫無開放）；外籍人士體檢每週二、三、五08:00-10:00、14:00-15:00採預約制；整合性篩檢第二階段每週一至週五下午14:00-16:00。未列週六、週日健檢時段，國定假日暫停受理。", "summary": "", "note": "桃園市政府115年至116年健康檢查優惠方案一覽表列32,000元方案，方案名稱未公布；適用市府員工及眷屬，115/1/1-116/12/31；未查得勞工/自費費用", "status": "有公布費用", "sourceType": "第三方轉載", "sourceTitle": "桃園市政府115年至116年健康檢查優惠方案暨醫療機構一覽表", "sourceUrl": "https://www.tcjh.tyc.edu.tw/uploads/1765336894582SseBon2j.pdf", "weekendSourceUrl": "https://www.aftygh.gov.tw/special_area/sn6/", "pageDate": ""}]}, {"code": "0632010014", "name": "臺北榮民總醫院桃園分院", "phone": "03-3384889", "address": "桃園市桃園區成功路三段100號", "district": "桃園區", "lat": 25.00374, "lng": 121.32532, "plans": [{"category": "勞工一般健檢", "name": "勞工一般體格檢查", "feeText": "未公布", "fee": null, "weekend": "僅平日", "weekendNote": "週一至週五上午08:00-11:30，第三方彙整；官方健檢中心服務時間頁未查得", "summary": "", "note": "已知摘要未公布費用；第三方彙整稱依自費標準計，未列金額；週一至五08:00-11:30，電話(03)338-4889#1200、1317", "status": "有方案未公布費用", "sourceType": "官方", "sourceTitle": "門診體檢", "sourceUrl": "https://www.tyvh.gov.tw/dept/sn79/", "weekendSourceUrl": "https://uptogo.com.tw/%e5%81%a5%e5%ba%b7/%e6%a1%83%e5%9c%92%e4%b8%80%e8%88%ac%e9%ab%94%e6%aa%a2%e8%b2%bb%e7%94%a8%ef%bc%9f/", "pageDate": ""}]}, {"code": "0932020025", "name": "天成醫療社團法人天晟醫院", "phone": "034629292", "address": "桃園市中壢區延平路155號", "district": "中壢區", "lat": 24.9628, "lng": 121.22932, "plans": [{"category": "勞工一般健檢", "name": "一般勞工檢查", "feeText": "未公布", "fee": null, "weekend": "週六可", "weekendNote": "健檢中心週六上午有醫師，一般勞工檢查免預約至健檢中心掛號；週日未列", "summary": "", "note": "已知摘要費用未公布；官方高端健檢預約頁載明一般勞工檢查免預約，未列費用。；免預約，空腹攜健保卡至健檢中心掛號", "status": "有方案未公布費用", "sourceType": "官方", "sourceTitle": "天成醫療體系-國際醫療", "sourceUrl": "https://www.tcmg.com.tw/index.php/international/health_form", "weekendSourceUrl": "https://www.tcmg.com.tw/index.php/main/guide05", "pageDate": ""}, {"category": "自費健檢", "name": "高階健檢A專案", "feeText": "12,000元", "fee": 12000, "weekend": "未公布", "weekendNote": "高階健檢A-E專案未明寫週六/週日可排檢；健檢中心週六上午有醫師、一般勞工檢查週六可", "summary": "", "note": "官方高端健檢預約頁確認名稱與費用。；天成醫療體系共同頁", "status": "有公布費用", "sourceType": "官方", "sourceTitle": "天成醫療體系-國際醫療", "sourceUrl": "https://www.tcmg.com.tw/index.php/international/health_form", "weekendSourceUrl": "https://www.tcmg.com.tw/index.php/main/guide05", "pageDate": ""}, {"category": "自費健檢", "name": "高階健檢B專案", "feeText": "19,500元", "fee": 19500, "weekend": "未公布", "weekendNote": "高階健檢A-E專案未明寫週六/週日可排檢；健檢中心週六上午有醫師、一般勞工檢查週六可", "summary": "", "note": "官方高端健檢預約頁確認名稱與費用。；天成醫療體系共同頁", "status": "有公布費用", "sourceType": "官方", "sourceTitle": "天成醫療體系-國際醫療", "sourceUrl": "https://www.tcmg.com.tw/index.php/international/health_form", "weekendSourceUrl": "https://www.tcmg.com.tw/index.php/main/guide05", "pageDate": ""}, {"category": "自費健檢", "name": "高階健檢C專案", "feeText": "36,800元", "fee": 36800, "weekend": "未公布", "weekendNote": "高階健檢A-E專案未明寫週六/週日可排檢；健檢中心週六上午有醫師、一般勞工檢查週六可", "summary": "", "note": "官方高端健檢預約頁確認名稱與費用。；天成醫療體系共同頁", "status": "有公布費用", "sourceType": "官方", "sourceTitle": "天成醫療體系-國際醫療", "sourceUrl": "https://www.tcmg.com.tw/index.php/international/health_form", "weekendSourceUrl": "https://www.tcmg.com.tw/index.php/main/guide05", "pageDate": ""}, {"category": "自費健檢", "name": "高階健檢D專案", "feeText": "69,800元", "fee": 69800, "weekend": "未公布", "weekendNote": "高階健檢A-E專案未明寫週六/週日可排檢；健檢中心週六上午有醫師、一般勞工檢查週六可", "summary": "", "note": "官方高端健檢預約頁確認名稱與費用。；天成醫療體系共同頁", "status": "有公布費用", "sourceType": "官方", "sourceTitle": "天成醫療體系-國際醫療", "sourceUrl": "https://www.tcmg.com.tw/index.php/international/health_form", "weekendSourceUrl": "https://www.tcmg.com.tw/index.php/main/guide05", "pageDate": ""}, {"category": "自費健檢", "name": "高階健檢E專案", "feeText": "82,800元", "fee": 82800, "weekend": "未公布", "weekendNote": "高階健檢A-E專案未明寫週六/週日可排檢；健檢中心週六上午有醫師、一般勞工檢查週六可", "summary": "", "note": "官方高端健檢預約頁確認名稱與費用。；天成醫療體系共同頁", "status": "有公布費用", "sourceType": "官方", "sourceTitle": "天成醫療體系-國際醫療", "sourceUrl": "https://www.tcmg.com.tw/index.php/international/health_form", "weekendSourceUrl": "https://www.tcmg.com.tw/index.php/main/guide05", "pageDate": ""}]}, {"code": "0932020034", "name": "新國民醫療社團法人新國民醫院", "phone": "03-4225180", "address": "桃園市中壢區復興路152號", "district": "中壢區", "lat": 24.95413, "lng": 121.22357, "plans": [{"category": "公教健檢", "name": "經濟半日", "feeText": "4,500元", "fee": 4500, "weekend": "未公布", "weekendNote": "未查得官方健檢中心／健康管理中心公布週六、週日健檢服務或預約時間；僅查得一般門診週六上午08:30-11:30看診、週日休診（第三方診所找找彙整），門診時間不等於健檢可辦理，故健檢假日辦理未公布。公教專案函文僅列方案與諮詢專線03-4225180#118，未寫檢查星期。", "summary": "", "note": "2025年度桃園市公私立國民中（小）學教職員工健康檢查專案，函文及健康樂活健康檢查專案項目說明表（113.11版）列示；2025桃園教職員工專案；未查得勞工/自費費用", "status": "有公布費用", "sourceType": "第三方轉載", "sourceTitle": "新國民醫院2025年度教職員工健康檢查專案", "sourceUrl": "https://www.ylsh.hlc.edu.tw/uploads/1735183404624irrFCD2v.pdf", "weekendSourceUrl": "https://www.clinictw.com/clinic/%E6%96%B0%E5%9C%8B%E6%B0%91%E9%86%AB%E7%99%82%E7%A4%BE%E5%9C%98%E6%B3%95%E4%BA%BA%E6%96%B0%E5%9C%8B%E6%B0%91%E9%86%AB%E9%99%A2-cf140e1e4n", "pageDate": "2024-12-24"}, {"category": "公教健檢", "name": "健康樂活", "feeText": "9,999元", "fee": 9999, "weekend": "未公布", "weekendNote": "未查得官方健檢中心／健康管理中心公布週六、週日健檢服務或預約時間；僅查得一般門診週六上午08:30-11:30看診、週日休診（第三方診所找找彙整），門診時間不等於健檢可辦理，故健檢假日辦理未公布。公教專案函文僅列方案與諮詢專線03-4225180#118，未寫檢查星期。", "summary": "", "note": "同上專案列示；2025桃園教職員工專案；未查得勞工/自費費用", "status": "有公布費用", "sourceType": "第三方轉載", "sourceTitle": "新國民醫院2025年度教職員工健康檢查專案", "sourceUrl": "https://www.ylsh.hlc.edu.tw/uploads/1735183404624irrFCD2v.pdf", "weekendSourceUrl": "https://www.clinictw.com/clinic/%E6%96%B0%E5%9C%8B%E6%B0%91%E9%86%AB%E7%99%82%E7%A4%BE%E5%9C%98%E6%B3%95%E4%BA%BA%E6%96%B0%E5%9C%8B%E6%B0%91%E9%86%AB%E9%99%A2-cf140e1e4n", "pageDate": "2024-12-24"}, {"category": "公教健檢", "name": "公務人員防癌尊爵高級健檢", "feeText": "16,000元", "fee": 16000, "weekend": "未公布", "weekendNote": "未查得官方健檢中心／健康管理中心公布週六、週日健檢服務或預約時間；僅查得一般門診週六上午08:30-11:30看診、週日休診（第三方診所找找彙整），門診時間不等於健檢可辦理，故健檢假日辦理未公布。公教專案函文僅列方案與諮詢專線03-4225180#118，未寫檢查星期。", "summary": "", "note": "同上專案列示，項目表簡稱防癌尊爵；2025桃園教職員工專案；未查得勞工/自費費用", "status": "有公布費用", "sourceType": "第三方轉載", "sourceTitle": "新國民醫院2025年度教職員工健康檢查專案", "sourceUrl": "https://www.ylsh.hlc.edu.tw/uploads/1735183404624irrFCD2v.pdf", "weekendSourceUrl": "https://www.clinictw.com/clinic/%E6%96%B0%E5%9C%8B%E6%B0%91%E9%86%AB%E7%99%82%E7%A4%BE%E5%9C%98%E6%B3%95%E4%BA%BA%E6%96%B0%E5%9C%8B%E6%B0%91%E9%86%AB%E9%99%A2-cf140e1e4n", "pageDate": "2024-12-24"}]}, {"code": "1132010024", "name": "沙爾德聖保祿修女會醫療財團法人聖保祿醫院", "phone": "03-3613141", "address": "桃園市桃園區建新街１２３號", "district": "桃園區", "lat": 24.98211, "lng": 121.31251, "plans": [{"category": "自費健檢", "name": "元氣健檢", "feeText": "13,500元", "fee": 13500, "weekend": "週六可", "weekendNote": "週一至週六上午8:00~11:30辦理各式健康檢查、到院各項健檢，需事先預約；高階健檢DM另載健康管理中心諮詢專線週六上午8時~12時，週日未公布。", "summary": "上腹超音波、胸部/頸腰椎X光、心電圖、ABI、骨密、維生素D、血液常規、血糖等", "note": "官方高階健檢DM確認，基礎類。；勞工一般/特殊檢查有辦理時段，未公布費用", "status": "有公布費用", "sourceType": "官方", "sourceTitle": "高階健檢DM", "sourceUrl": "https://www.sph.org.tw/wp-content/uploads/2026/05/115%E9%AB%98%E9%9A%8E%E5%81%A5%E6%AA%A2DM.pdf", "weekendSourceUrl": "https://www.sph.org.tw/wp-content/uploads/2025/12/2026-01-02%E9%96%80%E8%A8%BA%E8%A1%A8-P02-P04-20251217.pdf", "pageDate": ""}, {"category": "自費健檢", "name": "優活健檢", "feeText": "22,500元", "fee": 22500, "weekend": "週六可", "weekendNote": "週一至週六上午8:00~11:30辦理各式健康檢查、到院各項健檢，需事先預約；高階健檢DM另載健康管理中心諮詢專線週六上午8時~12時，週日未公布。", "summary": "", "note": "官方高階健檢DM確認，基礎類。；勞工一般/特殊檢查有辦理時段，未公布費用", "status": "有公布費用", "sourceType": "官方", "sourceTitle": "高階健檢DM", "sourceUrl": "https://www.sph.org.tw/wp-content/uploads/2026/05/115%E9%AB%98%E9%9A%8E%E5%81%A5%E6%AA%A2DM.pdf", "weekendSourceUrl": "https://www.sph.org.tw/wp-content/uploads/2025/12/2026-01-02%E9%96%80%E8%A8%BA%E8%A1%A8-P02-P04-20251217.pdf", "pageDate": ""}, {"category": "自費健檢", "name": "舒心健檢", "feeText": "30,000元", "fee": 30000, "weekend": "週六可", "weekendNote": "週一至週六上午8:00~11:30辦理各式健康檢查、到院各項健檢，需事先預約；高階健檢DM另載健康管理中心諮詢專線週六上午8時~12時，週日未公布。", "summary": "", "note": "官方高階健檢DM確認，心臟類。；勞工一般/特殊檢查有辦理時段，未公布費用", "status": "有公布費用", "sourceType": "官方", "sourceTitle": "高階健檢DM", "sourceUrl": "https://www.sph.org.tw/wp-content/uploads/2026/05/115%E9%AB%98%E9%9A%8E%E5%81%A5%E6%AA%A2DM.pdf", "weekendSourceUrl": "https://www.sph.org.tw/wp-content/uploads/2025/12/2026-01-02%E9%96%80%E8%A8%BA%E8%A1%A8-P02-P04-20251217.pdf", "pageDate": ""}, {"category": "自費健檢", "name": "護心健檢", "feeText": "46,000元", "fee": 46000, "weekend": "週六可", "weekendNote": "週一至週六上午8:00~11:30辦理各式健康檢查、到院各項健檢，需事先預約；高階健檢DM另載健康管理中心諮詢專線週六上午8時~12時，週日未公布。", "summary": "", "note": "官方高階健檢DM確認，心臟類。；勞工一般/特殊檢查有辦理時段，未公布費用", "status": "有公布費用", "sourceType": "官方", "sourceTitle": "高階健檢DM", "sourceUrl": "https://www.sph.org.tw/wp-content/uploads/2026/05/115%E9%AB%98%E9%9A%8E%E5%81%A5%E6%AA%A2DM.pdf", "weekendSourceUrl": "https://www.sph.org.tw/wp-content/uploads/2025/12/2026-01-02%E9%96%80%E8%A8%BA%E8%A1%A8-P02-P04-20251217.pdf", "pageDate": ""}]}, {"code": "1132070011", "name": "長庚醫療財團法人林口長庚紀念醫院", "phone": "(03)3281200", "address": "桃園市龜山區公西里復興街5號、5之7號、文化一路15號", "district": "龜山區", "lat": 25.06265, "lng": 121.36828, "plans": [{"category": "公教健檢", "name": "半日健檢A方案", "feeText": "3,500元", "fee": 3500, "weekend": "僅平日", "weekendNote": "官方家庭醫學科頁明載健康檢查、公司團體健檢服務時間週一至週五08:30-16:30，地點兒童大樓J棟2樓健康管理中心；預約諮詢週一至週五13:30-16:30，(03)328-1200轉2489。未見週六、週日健檢服務。", "summary": "", "note": "桃園市公教人員健康檢查方案；已知摘要113-114年已逾期限，查得2026-2027年方案表同列此費用；期限至114/12/31，已逾適用期限；未查得勞工/自費費用", "status": "有公布費用", "sourceType": "第三方轉載", "sourceTitle": "桃園市政府函：林口長庚等9家113-114年健檢優惠方案", "sourceUrl": "https://www.tyjh.tyc.edu.tw/uploads/1702301769741zxY1KKgP.pdf", "weekendSourceUrl": "https://register.cgmh.org.tw/Department_WEEK/3/33H00A3M210B", "pageDate": "2023-12-04"}, {"category": "公教健檢", "name": "半日健檢B方案", "feeText": "4,500元", "fee": 4500, "weekend": "僅平日", "weekendNote": "官方家庭醫學科頁明載健康檢查、公司團體健檢服務時間週一至週五08:30-16:30，地點兒童大樓J棟2樓健康管理中心；預約諮詢週一至週五13:30-16:30，(03)328-1200轉2489。未見週六、週日健檢服務。", "summary": "", "note": "桃園市公教人員健康檢查方案；已知摘要113-114年已逾期限，查得2026-2027年方案表同列此費用；期限至114/12/31，已逾適用期限；未查得勞工/自費費用", "status": "有公布費用", "sourceType": "第三方轉載", "sourceTitle": "桃園市政府函：林口長庚等9家113-114年健檢優惠方案", "sourceUrl": "https://www.tyjh.tyc.edu.tw/uploads/1702301769741zxY1KKgP.pdf", "weekendSourceUrl": "https://register.cgmh.org.tw/Department_WEEK/3/33H00A3M210B", "pageDate": "2023-12-04"}, {"category": "公教健檢", "name": "半日健檢C方案", "feeText": "7,000元", "fee": 7000, "weekend": "僅平日", "weekendNote": "官方家庭醫學科頁明載健康檢查、公司團體健檢服務時間週一至週五08:30-16:30，地點兒童大樓J棟2樓健康管理中心；預約諮詢週一至週五13:30-16:30，(03)328-1200轉2489。未見週六、週日健檢服務。", "summary": "", "note": "桃園市公教人員健康檢查方案；已知摘要113-114年已逾期限，查得2026-2027年方案表同列此費用；期限至114/12/31，已逾適用期限；未查得勞工/自費費用", "status": "有公布費用", "sourceType": "第三方轉載", "sourceTitle": "桃園市政府函：林口長庚等9家113-114年健檢優惠方案", "sourceUrl": "https://www.tyjh.tyc.edu.tw/uploads/1702301769741zxY1KKgP.pdf", "weekendSourceUrl": "https://register.cgmh.org.tw/Department_WEEK/3/33H00A3M210B", "pageDate": "2023-12-04"}, {"category": "公教健檢", "name": "半日健檢D方案", "feeText": "8,000元", "fee": 8000, "weekend": "僅平日", "weekendNote": "官方家庭醫學科頁明載健康檢查、公司團體健檢服務時間週一至週五08:30-16:30，地點兒童大樓J棟2樓健康管理中心；預約諮詢週一至週五13:30-16:30，(03)328-1200轉2489。未見週六、週日健檢服務。", "summary": "", "note": "桃園市公教人員健康檢查方案；已知摘要113-114年已逾期限，查得2026-2027年方案表同列此費用；期限至114/12/31，已逾適用期限；未查得勞工/自費費用", "status": "有公布費用", "sourceType": "第三方轉載", "sourceTitle": "桃園市政府函：林口長庚等9家113-114年健檢優惠方案", "sourceUrl": "https://www.tyjh.tyc.edu.tw/uploads/1702301769741zxY1KKgP.pdf", "weekendSourceUrl": "https://register.cgmh.org.tw/Department_WEEK/3/33H00A3M210B", "pageDate": "2023-12-04"}]}, {"code": "1132071036", "name": "長庚醫療財團法人桃園長庚紀念醫院", "phone": "03-3281200", "address": "桃園市龜山區頂湖路123號（代表地址）", "district": "龜山區", "lat": 25.02983, "lng": 121.36662, "plans": [{"category": "自費健檢", "name": "一日健檢套餐", "feeText": "未公布", "fee": null, "weekend": "未公布", "weekendNote": "官方頁僅公布健診中心服務／諮詢時間含週六08:00~12:00，未明寫自費健檢套餐週六或週日受檢時間。", "summary": "", "note": "已知摘要費用未公布；官方健康檢查頁列有一日型健診類型，但未公布費用。；未查得勞工健檢費用", "status": "有方案未公布費用", "sourceType": "官方", "sourceTitle": "Taoyuan-Healthcare Center", "sourceUrl": "https://www.changgung.hospital/en/featured-1.aspx?id=2023081416362077721&bid=5", "weekendSourceUrl": "https://www.changgung.hospital/featured-1.aspx?bid=5&id=2022032309303151669", "pageDate": ""}]}, {"code": "1532010120", "name": "聯新國際醫院桃新分院", "phone": "(03)332-5678", "address": "桃園市桃園區復興路１９５號", "district": "桃園區", "lat": 24.98922, "lng": 121.3094, "plans": [{"category": "勞工一般健檢", "name": "新進勞工體檢", "feeText": "600元", "fee": 600, "weekend": "僅平日", "weekendNote": "週一至週五8:00-11:00，10:30前報到；五人以上須先來電預約（第三方流程單，已逾效期）", "summary": "身高體重腰圍血壓、視力辨色聽力、胸部X光、尿蛋白/潛血、血色素、白血球、血糖、ALT、肌酸酐、血脂、問診", "note": "第三方流程單所載，效期2023-08-01至2025-07-31已逾效；另收郵寄掛號費28元；另收郵寄掛號費28元；流程單效期至2025/7/31，已逾效期", "status": "有公布費用", "sourceType": "第三方轉載", "sourceTitle": "聯新國際醫院桃新分院健康檢查流程單", "sourceUrl": "https://www.tbm.com.tw/UploadFiles/downloads/230731160634048f.pdf", "weekendSourceUrl": "https://www.tbm.com.tw/UploadFiles/downloads/230731160634048f.pdf", "pageDate": "2023-08-01至2025-07-31"}, {"category": "勞工一般健檢", "name": "在職（年度）勞工體檢", "feeText": "650元", "fee": 650, "weekend": "僅平日", "weekendNote": "週一至週五8:00-11:00，10:30前報到；五人以上須先來電預約（第三方流程單，已逾效期）", "summary": "新進項目＋低密度脂蛋白膽固醇", "note": "第三方流程單所載，效期2023-08-01至2025-07-31已逾效；項目為新進項目加低密度脂蛋白膽固醇，另收郵寄掛號費28元；另收郵寄掛號費28元；已逾效期", "status": "有公布費用", "sourceType": "第三方轉載", "sourceTitle": "聯新國際醫院桃新分院健康檢查流程單", "sourceUrl": "https://www.tbm.com.tw/UploadFiles/downloads/230731160634048f.pdf", "weekendSourceUrl": "https://www.tbm.com.tw/UploadFiles/downloads/230731160634048f.pdf", "pageDate": "2023-08-01至2025-07-31"}]}, {"code": "1532011163", "name": "德仁醫院", "phone": "3617985", "address": "桃園市桃園區桃鶯路２４５號", "district": "桃園區", "lat": 24.98412, "lng": 121.3187, "plans": [{"category": "勞工一般健檢", "name": "勞工新進體檢費", "feeText": "650元", "fee": 650, "weekend": "未公布", "weekendNote": "官方網站未公布健檢本身的週六、週日服務或預約時間；僅查得第三方資料顯示一般門診週六上午看診、週日休診，門診時間不等於健檢可辦理時間，故不推測假日健檢。", "summary": "", "note": "官方2012.12.25自費收費表列示，每次650元。；官方自費收費表日期2012/12/25，現行收費須再確認", "status": "有公布費用", "sourceType": "官方", "sourceTitle": "德仁醫院自費收費項目", "sourceUrl": "http://www.dazan.tw/upload/16/S0034/20131105_165613.75382.pdf", "weekendSourceUrl": "http://www.dazan.tw/list.aspx?menuID=S0034&id=262", "pageDate": "2012-12-25"}, {"category": "自費健檢", "name": "一般體檢費", "feeText": "300元", "fee": 300, "weekend": "未公布", "weekendNote": "官方網站未公布健檢本身的週六、週日服務或預約時間；僅查得第三方資料顯示一般門診週六上午看診、週日休診，門診時間不等於健檢可辦理時間，故不推測假日健檢。", "summary": "", "note": "官方2012.12.25自費收費表列示，每次300元。；同上，2012年收費表", "status": "有公布費用", "sourceType": "官方", "sourceTitle": "德仁醫院自費收費項目", "sourceUrl": "http://www.dazan.tw/upload/16/S0034/20131105_165613.75382.pdf", "weekendSourceUrl": "http://www.dazan.tw/list.aspx?menuID=S0034&id=262", "pageDate": "2012-12-25"}, {"category": "自費健檢", "name": "男尊女貴專案體檢", "feeText": "3,900元", "fee": 3900, "weekend": "未公布", "weekendNote": "官方網站未公布健檢本身的週六、週日服務或預約時間；僅查得第三方資料顯示一般門診週六上午看診、週日休診，門診時間不等於健檢可辦理時間，故不推測假日健檢。", "summary": "", "note": "官方2012.12.25自費收費表列示，每次3,900元。；同上，2012年收費表", "status": "有公布費用", "sourceType": "官方", "sourceTitle": "德仁醫院自費收費項目", "sourceUrl": "http://www.dazan.tw/upload/16/S0034/20131105_165613.75382.pdf", "weekendSourceUrl": "http://www.dazan.tw/list.aspx?menuID=S0034&id=262", "pageDate": "2012-12-25"}, {"category": "公教健檢", "name": "公務人員體檢", "feeText": "3,500元", "fee": 3500, "weekend": "未公布", "weekendNote": "官方網站未公布健檢本身的週六、週日服務或預約時間；僅查得第三方資料顯示一般門診週六上午看診、週日休診，門診時間不等於健檢可辦理時間，故不推測假日健檢。", "summary": "", "note": "官方2012.12.25自費收費表列示，每次3,500元。；同上，2012年收費表", "status": "有公布費用", "sourceType": "官方", "sourceTitle": "德仁醫院自費收費項目", "sourceUrl": "http://www.dazan.tw/upload/16/S0034/20131105_165613.75382.pdf", "weekendSourceUrl": "http://www.dazan.tw/list.aspx?menuID=S0034&id=262", "pageDate": "2012-12-25"}]}, {"code": "1532011172", "name": "桃園秉坤婦幼醫院", "phone": "03-3709191", "address": "桃園市桃園區慈文路959號", "district": "桃園區", "lat": 25.00044, "lng": 121.28908, "plans": [{"category": "其他", "name": "學童心臟健檢專案", "feeText": "未公布", "fee": null, "weekend": "未公布", "weekendNote": "官方服務項目頁僅列「婦女成人健檢子宮頸抹片」，未公布健檢中心／勞工體檢／自費健檢的服務或預約時間，無法判定週六或週日可否辦理健檢；搜尋僅查得一般門診週六、週日看診時段，門診時間不等於健檢時間。", "summary": "", "note": "非勞工/自費套餐/公教健檢", "status": "有方案未公布費用", "sourceType": "官方", "sourceTitle": "秉坤婦幼醫療服務項目", "sourceUrl": "https://www.binkun.com.tw/t_service.php", "weekendSourceUrl": "https://binkun.com.tw/t_service.php", "pageDate": ""}]}, {"code": "1532020215", "name": "祐民醫院", "phone": "034915656分機225", "address": "桃園市中壢區民族路二段１８０號", "district": "中壢區", "lat": 24.95749, "lng": 121.20363, "plans": [{"category": "", "name": "", "feeText": "", "fee": null, "weekend": "未公布", "weekendNote": "官方網站首頁未公布健檢中心／勞工體檢／健康檢查的服務或預約時間，無法判定週六、週日可否辦理健檢；第三方院所資料僅顯示一般門診週六08:30-11:30、週日休息，門診時間不等於健檢時間，故標未公布。", "summary": "", "note": "", "status": "未見公布", "sourceType": "無", "sourceTitle": "", "sourceUrl": "", "weekendSourceUrl": "https://yowmin.tw/", "pageDate": ""}]}, {"code": "1532021338", "name": "中壢長榮醫院", "phone": "(03)4631230", "address": "桃園市中壢區環中東路150號", "district": "中壢區", "lat": 24.96442, "lng": 121.25783, "plans": [{"category": "其他", "name": "軍警消健檢專案", "feeText": "5,000元", "fee": 5000, "weekend": "週六可", "weekendNote": "官方軍警消健檢專案頁載明健康管理中心服務時間：週一至週五08:00~12:00、13:00~17:00／週六08:00~11:30，需採預約制；未列週日服務時間。", "summary": "體格、聽力、血液、肝腎、血脂、心血管、尿酸、血糖、B肝、甲狀腺、腫瘤標記、尿液、心電圖、動脈硬化、胸部X光、肺功能、骨密等", "note": "官方頁載明定價9,105元、專案價5,000元；需預約，受檢當日需攜帶健保卡及軍警消服務證明。；需預約，攜健保卡及軍警消證明；未查得勞工/自費費用", "status": "有公布費用", "sourceType": "官方", "sourceTitle": "軍警消專案", "sourceUrl": "https://egh.com.tw/upload/files/%E5%81%A5%E6%AA%A2/%E8%BB%8D%E8%AD%A6%E6%B6%88%E5%B0%88%E6%A1%88.pdf", "weekendSourceUrl": "https://egh.com.tw/upload/files/%E5%81%A5%E6%AA%A2/%E8%BB%8D%E8%AD%A6%E6%B6%88%E5%B0%88%E6%A1%88.pdf", "pageDate": ""}]}, {"code": "1532021365", "name": "華揚醫院", "phone": "(03)4577200", "address": "桃園市中壢區中北路二段３１６號", "district": "中壢區", "lat": 24.95315, "lng": 121.22998, "plans": [{"category": "勞工一般健檢", "name": "勞工體格及健康檢查（認可醫療機構）", "feeText": "未公布", "fee": null, "weekend": "未公布", "weekendNote": "官方醫院簡介僅提設有健檢中心，未公布健檢中心／勞工體檢之服務或預約時間，無法判定週六、週日可否辦理；第三方門診資料僅顯示一般門診週六上午看診、週日休診，一般門診時間不等於健檢時間。", "summary": "", "note": "已知摘要為勞工認可名單，未公布費用；官方頁面未見方案名稱與金額。；衛生所頁下方收費為衛生所體檢，不可歸為華揚收費", "status": "有方案未公布費用", "sourceType": "第三方轉載", "sourceTitle": "中壢區衛生所-體檢項目及收費標準", "sourceUrl": "https://www.zhongli-phc.tycg.gov.tw/cp.aspx?n=10012", "weekendSourceUrl": "http://www.tyhs.com.tw/new_web/detail.aspx?id=2214&menuID=S0017", "pageDate": "106.12.05"}]}, {"code": "1532021374", "name": "長慎醫院", "phone": "(03)4569779", "address": "桃園市中壢區中山東路二段５２５號１─２樓", "district": "中壢區", "lat": 24.94698, "lng": 121.24603, "plans": [{"category": "自費健檢", "name": "A-基礎檢查", "feeText": "1,000元", "fee": 1000, "weekend": "週六可", "weekendNote": "慧健康中心採預約制，週六08:30~12:00；週日未公布。勞工體檢週六時段未查得明確公告。", "summary": "一般檢查、飯前血糖、肝腎功能、心血管危險因子、尿液、血液常規、糞便潛血", "note": "已知摘要方案；第三方UpToGo頁面列示，官方頁未查得此價格表確認；另有其他套餐；未查得勞工健檢費用", "status": "有公布費用", "sourceType": "官方", "sourceTitle": "自費檢查-長慎醫院", "sourceUrl": "https://www.chansn.com.tw/medical-division.php", "weekendSourceUrl": "https://web2.yzu.edu.tw/profit-2024/index.php/zh/component/content/article/news-202412301631?Itemid=347&catid=9", "pageDate": "114.05.16修訂"}, {"category": "自費健檢", "name": "B-優質級檢查", "feeText": "2,000元", "fee": 2000, "weekend": "週六可", "weekendNote": "慧健康中心採預約制，週六08:30~12:00；週日未公布。勞工體檢週六時段未查得明確公告。", "summary": "", "note": "同頁同一系列其他套餐，第三方列示；另有其他套餐；未查得勞工健檢費用", "status": "有公布費用", "sourceType": "官方", "sourceTitle": "自費檢查-長慎醫院", "sourceUrl": "https://www.chansn.com.tw/medical-division.php", "weekendSourceUrl": "https://web2.yzu.edu.tw/profit-2024/index.php/zh/component/content/article/news-202412301631?Itemid=347&catid=9", "pageDate": "114.05.16修訂"}, {"category": "自費健檢", "name": "C-菁英級檢查", "feeText": "4,000元", "fee": 4000, "weekend": "週六可", "weekendNote": "慧健康中心採預約制，週六08:30~12:00；週日未公布。勞工體檢週六時段未查得明確公告。", "summary": "", "note": "同頁同一系列其他套餐，第三方列示；另有其他套餐；未查得勞工健檢費用", "status": "有公布費用", "sourceType": "官方", "sourceTitle": "自費檢查-長慎醫院", "sourceUrl": "https://www.chansn.com.tw/medical-division.php", "weekendSourceUrl": "https://web2.yzu.edu.tw/profit-2024/index.php/zh/component/content/article/news-202412301631?Itemid=347&catid=9", "pageDate": "114.05.16修訂"}, {"category": "自費健檢", "name": "C-鉑金全方位", "feeText": "未公布", "fee": null, "weekend": "週六可", "weekendNote": "慧健康中心採預約制，週六08:30~12:00；週日未公布。勞工體檢週六時段未查得明確公告。", "summary": "", "note": "同系列費用6,500-13,200元不等，個別方案費用未公布（第三方列示）；另有其他套餐；未查得勞工健檢費用", "status": "有方案未公布費用", "sourceType": "官方", "sourceTitle": "自費檢查-長慎醫院", "sourceUrl": "https://www.chansn.com.tw/medical-division.php", "weekendSourceUrl": "https://web2.yzu.edu.tw/profit-2024/index.php/zh/component/content/article/news-202412301631?Itemid=347&catid=9", "pageDate": "114.05.16修訂"}, {"category": "自費健檢", "name": "D-樂活全方位", "feeText": "未公布", "fee": null, "weekend": "週六可", "weekendNote": "慧健康中心採預約制，週六08:30~12:00；週日未公布。勞工體檢週六時段未查得明確公告。", "summary": "", "note": "同系列費用6,500-13,200元不等，個別方案費用未公布（第三方列示）；另有其他套餐；未查得勞工健檢費用", "status": "有方案未公布費用", "sourceType": "官方", "sourceTitle": "自費檢查-長慎醫院", "sourceUrl": "https://www.chansn.com.tw/medical-division.php", "weekendSourceUrl": "https://web2.yzu.edu.tw/profit-2024/index.php/zh/component/content/article/news-202412301631?Itemid=347&catid=9", "pageDate": "114.05.16修訂"}, {"category": "自費健檢", "name": "E-金鑽全方位", "feeText": "未公布", "fee": null, "weekend": "週六可", "weekendNote": "慧健康中心採預約制，週六08:30~12:00；週日未公布。勞工體檢週六時段未查得明確公告。", "summary": "", "note": "同系列費用6,500-13,200元不等，個別方案費用未公布（第三方列示）；另有其他套餐；未查得勞工健檢費用", "status": "有方案未公布費用", "sourceType": "官方", "sourceTitle": "自費檢查-長慎醫院", "sourceUrl": "https://www.chansn.com.tw/medical-division.php", "weekendSourceUrl": "https://web2.yzu.edu.tw/profit-2024/index.php/zh/component/content/article/news-202412301631?Itemid=347&catid=9", "pageDate": "114.05.16修訂"}]}, {"code": "1532021392", "name": "中美醫院", "phone": "(03)4266222", "address": "桃園市中壢區中美路95號1-3樓(含1樓夾層)", "district": "中壢區", "lat": 24.95859, "lng": 121.2251, "plans": [{"category": "其他", "name": "到院體檢", "feeText": "未公布", "fee": null, "weekend": "週六可", "weekendNote": "官方臉書115年11月門診表載健康管理中心週一至週六服務，115/10/24（六）公告亦載門診、健檢正常；週日僅列UCC急診、未列健檢。官方圖文未以文字公布週六具體時段，舊到院體檢流程曾載星期一至星期六上午08:30-11:30、星期一至星期五下午14:00-16:30，建議預約時確認（預約專線03-4266222分機113或567）。", "summary": "", "note": "已知摘要為到院體檢未公布金額，未新增其他方案。；加選LDCT優惠3,000、骨密500；無勞工/自費方案金額", "status": "有方案未公布費用", "sourceType": "第三方轉載", "sourceTitle": "醫療服務協定書", "sourceUrl": "https://www.beclass.com/share/202012/9706409214418kzv_2.pdf", "weekendSourceUrl": "https://www.facebook.com/zhongmeii/posts/pfbid0TMpYRZN4V6vzS2mCoMBKGb3puwgaTQgeHWWgrzzQwY6aZBYC8K2FfhKBo8oSv3SEl", "pageDate": ""}]}, {"code": "1532040039", "name": "天成醫院", "phone": "034782350", "address": "桃園市楊梅區中山北路一段３５６號", "district": "楊梅區", "lat": 24.90884, "lng": 121.15712, "plans": [{"category": "自費健檢", "name": "婚前健檢專案－小資專案", "feeText": "3,000元", "fee": 3000, "weekend": "週六可", "weekendNote": "健檢中心週六上午08:30-11:00（第三方特約體檢資料）；週日未公布。勞工體檢未查得獨立假日時間。", "summary": "", "note": "官方婚前健檢專案PDF確認；兩人同行優惠5,500元；婚前健檢，非勞工健檢", "status": "有公布費用", "sourceType": "官方", "sourceTitle": "楊梅天成醫院健康檢查項目", "sourceUrl": "https://www.tcmg.com.tw/ym/index.php/main/health?id=130", "weekendSourceUrl": "https://online.pcalife.com.tw/cwsol/plmec001", "pageDate": ""}, {"category": "自費健檢", "name": "白金健康生活套組", "feeText": "4,500元", "fee": 4500, "weekend": "週六可", "weekendNote": "健檢中心週六上午08:30-11:00（第三方特約體檢資料）；週日未公布。勞工體檢未查得獨立假日時間。", "summary": "", "note": "官方高階健檢專案PDF確認", "status": "有公布費用", "sourceType": "官方", "sourceTitle": "楊梅天成醫院健康檢查項目", "sourceUrl": "https://www.tcmg.com.tw/ym/index.php/main/health?id=130", "weekendSourceUrl": "https://online.pcalife.com.tw/cwsol/plmec001", "pageDate": ""}, {"category": "自費健檢", "name": "御璽健康生活套組", "feeText": "6,500元", "fee": 6500, "weekend": "週六可", "weekendNote": "健檢中心週六上午08:30-11:00（第三方特約體檢資料）；週日未公布。勞工體檢未查得獨立假日時間。", "summary": "", "note": "官方高階健檢專案PDF確認，含白金套組；婚前健檢，非勞工健檢", "status": "有公布費用", "sourceType": "官方", "sourceTitle": "楊梅天成醫院健康檢查項目", "sourceUrl": "https://www.tcmg.com.tw/ym/index.php/main/health?id=130", "weekendSourceUrl": "https://online.pcalife.com.tw/cwsol/plmec001", "pageDate": ""}, {"category": "自費健檢", "name": "鑽石健康套組", "feeText": "8,500元", "fee": 8500, "weekend": "週六可", "weekendNote": "健檢中心週六上午08:30-11:00（第三方特約體檢資料）；週日未公布。勞工體檢未查得獨立假日時間。", "summary": "", "note": "官方高階健檢專案PDF確認，含白金及御璽套組；婚前健檢，非勞工健檢", "status": "有公布費用", "sourceType": "官方", "sourceTitle": "楊梅天成醫院健康檢查項目", "sourceUrl": "https://www.tcmg.com.tw/ym/index.php/main/health?id=130", "weekendSourceUrl": "https://online.pcalife.com.tw/cwsol/plmec001", "pageDate": ""}, {"category": "自費健檢", "name": "肺部保健套組", "feeText": "16,000元", "fee": 16000, "weekend": "週六可", "weekendNote": "健檢中心週六上午08:30-11:00（第三方特約體檢資料）；週日未公布。勞工體檢未查得獨立假日時間。", "summary": "", "note": "官方肺部保健套組PDF確認；婚前健檢，非勞工健檢", "status": "有公布費用", "sourceType": "官方", "sourceTitle": "楊梅天成醫院健康檢查項目", "sourceUrl": "https://www.tcmg.com.tw/ym/index.php/main/health?id=130", "weekendSourceUrl": "https://online.pcalife.com.tw/cwsol/plmec001", "pageDate": ""}, {"category": "自費健檢", "name": "心血管套組", "feeText": "16,000元", "fee": 16000, "weekend": "週六可", "weekendNote": "健檢中心週六上午08:30-11:00（第三方特約體檢資料）；週日未公布。勞工體檢未查得獨立假日時間。", "summary": "", "note": "官方心血管套組PDF確認；婚前健檢，非勞工健檢", "status": "有公布費用", "sourceType": "官方", "sourceTitle": "楊梅天成醫院健康檢查項目", "sourceUrl": "https://www.tcmg.com.tw/ym/index.php/main/health?id=130", "weekendSourceUrl": "https://online.pcalife.com.tw/cwsol/plmec001", "pageDate": ""}]}, {"code": "1532040066", "name": "怡仁綜合醫院", "phone": "03-4856288", "address": "桃園市楊梅區楊新北路３２１巷３０號", "district": "楊梅區", "lat": 24.91695, "lng": 121.15543, "plans": [{"category": "公教健檢", "name": "健康99－全國公教特惠健檢 方案一", "feeText": "4,500元", "fee": 4500, "weekend": "週六可", "weekendNote": "公教健康99健檢體檢時間：星期一至星期六早上8:00～11:00、星期一至星期五下午1:30～4:00，B1健檢中心；須事先來電至健檢中心預約。週日未列於體檢時間（未公布/休診依頁面未明寫，僅知週一至週六）。", "summary": "", "note": "人事行政總處公告之怡仁醫院健康檢查套組PDF同頁列方案一、方案二，費用均為4,500元；人事行政總處特約，115/1/1-117/12/31；未查得勞工/自費費用", "status": "有公布費用", "sourceType": "第三方轉載", "sourceTitle": "人事行政總處-健康99特約院所", "sourceUrl": "https://www.dgpa.gov.tw/eserver/hospitallist?uid=895&page=10", "weekendSourceUrl": "https://www.dgpa.gov.tw/FileConversion?filename=dgpa/files/202211/907e2619-b06a-456f-b20b-945fada9f7a7.pdf&nfix=&name=健康檢查套組-怡仁醫院1111005.pdf", "pageDate": "114-11-28"}, {"category": "公教健檢", "name": "健康99－全國公教特惠健檢 方案二", "feeText": "4,500元", "fee": 4500, "weekend": "週六可", "weekendNote": "公教健康99健檢體檢時間：星期一至星期六早上8:00～11:00、星期一至星期五下午1:30～4:00，B1健檢中心；須事先來電至健檢中心預約。週日未列於體檢時間（未公布/休診依頁面未明寫，僅知週一至週六）。", "summary": "", "note": "同頁同一系列方案，費用4,500元；與方案一項目包含情形不同；人事行政總處特約，115/1/1-117/12/31；未查得勞工/自費費用", "status": "有公布費用", "sourceType": "第三方轉載", "sourceTitle": "人事行政總處-健康99特約院所", "sourceUrl": "https://www.dgpa.gov.tw/eserver/hospitallist?uid=895&page=10", "weekendSourceUrl": "https://www.dgpa.gov.tw/FileConversion?filename=dgpa/files/202211/907e2619-b06a-456f-b20b-945fada9f7a7.pdf&nfix=&name=健康檢查套組-怡仁醫院1111005.pdf", "pageDate": "114-11-28"}]}, {"code": "1532061065", "name": "大園敏盛醫院", "phone": "(03)3867521", "address": "桃園市大園區華中街二號", "district": "大園區", "lat": 25.06184, "lng": 121.19573, "plans": [{"category": "自費健檢", "name": "標準【A、B、C三擇一】", "feeText": "15,000元", "fee": 15000, "weekend": "僅平日", "weekendNote": "敏盛精準醫學健診中心（體系頁）週一至週五08:30-17:00，例假日除外；大園勞工體檢時間未公布", "summary": "半日，超音波/肺部/心臟鈣化三擇一，含基礎、尿液、糞便、影像、血液、癌症學檢查", "note": "體系頁健康檢查檢查方案表，男、女均15,000元；A.專科超音波、B.肺部、C.心臟鈣化三擇一，半日4-5小時。頁面載敏盛綜合醫院精準醫學健診中心（經國路168號21樓），非大園院區專頁。；敏盛體系健診中心（經國路）方案表，未明示適用大園分院；未查到大園勞工費用", "status": "有公布費用", "sourceType": "官方", "sourceTitle": "健康檢查檢查方案表", "sourceUrl": "https://vip.e-ms.com.tw/upload/htmlConten/775cb217-e2b1-4f59-9b07-91921d33a3f7.pdf", "weekendSourceUrl": "https://vip.e-ms.com.tw/vipms/RemindersEN", "pageDate": "2024.10.01"}, {"category": "自費健檢", "name": "精緻【A、B、C三擇一】（男）", "feeText": "25,000元", "fee": 25000, "weekend": "僅平日", "weekendNote": "敏盛精準醫學健診中心（體系頁）週一至週五08:30-17:00，例假日除外；大園勞工體檢時間未公布", "summary": "", "note": "同頁同一系列一併列出；A.無痛腸胃、B.頭部、C.心肺三擇一。；敏盛體系健診中心（經國路）方案表，未明示適用大園分院；未查到大園勞工費用", "status": "有公布費用", "sourceType": "官方", "sourceTitle": "健康檢查檢查方案表", "sourceUrl": "https://vip.e-ms.com.tw/upload/htmlConten/775cb217-e2b1-4f59-9b07-91921d33a3f7.pdf", "weekendSourceUrl": "https://vip.e-ms.com.tw/vipms/RemindersEN", "pageDate": "2024.10.01"}, {"category": "自費健檢", "name": "精緻【A、B、C三擇一】（女）", "feeText": "28,000元", "fee": 28000, "weekend": "僅平日", "weekendNote": "敏盛精準醫學健診中心（體系頁）週一至週五08:30-17:00，例假日除外；大園勞工體檢時間未公布", "summary": "", "note": "同頁同一系列一併列出；A.無痛腸胃、B.頭部、C.心肺三擇一。；敏盛體系健診中心（經國路）方案表，未明示適用大園分院；未查到大園勞工費用", "status": "有公布費用", "sourceType": "官方", "sourceTitle": "健康檢查檢查方案表", "sourceUrl": "https://vip.e-ms.com.tw/upload/htmlConten/775cb217-e2b1-4f59-9b07-91921d33a3f7.pdf", "weekendSourceUrl": "https://vip.e-ms.com.tw/vipms/RemindersEN", "pageDate": "2024.10.01"}, {"category": "自費健檢", "name": "進階（男）", "feeText": "37,000元", "fee": 37000, "weekend": "僅平日", "weekendNote": "敏盛精準醫學健診中心（體系頁）週一至週五08:30-17:00，例假日除外；大園勞工體檢時間未公布", "summary": "", "note": "同頁同一系列一併列出。；敏盛體系健診中心（經國路）方案表，未明示適用大園分院；未查到大園勞工費用", "status": "有公布費用", "sourceType": "官方", "sourceTitle": "健康檢查檢查方案表", "sourceUrl": "https://vip.e-ms.com.tw/upload/htmlConten/775cb217-e2b1-4f59-9b07-91921d33a3f7.pdf", "weekendSourceUrl": "https://vip.e-ms.com.tw/vipms/RemindersEN", "pageDate": "2024.10.01"}, {"category": "自費健檢", "name": "進階（女）", "feeText": "38,500元", "fee": 38500, "weekend": "僅平日", "weekendNote": "敏盛精準醫學健診中心（體系頁）週一至週五08:30-17:00，例假日除外；大園勞工體檢時間未公布", "summary": "", "note": "同頁同一系列一併列出。；敏盛體系健診中心（經國路）方案表，未明示適用大園分院；未查到大園勞工費用", "status": "有公布費用", "sourceType": "官方", "sourceTitle": "健康檢查檢查方案表", "sourceUrl": "https://vip.e-ms.com.tw/upload/htmlConten/775cb217-e2b1-4f59-9b07-91921d33a3f7.pdf", "weekendSourceUrl": "https://vip.e-ms.com.tw/vipms/RemindersEN", "pageDate": "2024.10.01"}, {"category": "自費健檢", "name": "高階（男）", "feeText": "50,000元", "fee": 50000, "weekend": "僅平日", "weekendNote": "敏盛精準醫學健診中心（體系頁）週一至週五08:30-17:00，例假日除外；大園勞工體檢時間未公布", "summary": "", "note": "同頁同一系列一併列出。；敏盛體系健診中心（經國路）方案表，未明示適用大園分院；未查到大園勞工費用", "status": "有公布費用", "sourceType": "官方", "sourceTitle": "健康檢查檢查方案表", "sourceUrl": "https://vip.e-ms.com.tw/upload/htmlConten/775cb217-e2b1-4f59-9b07-91921d33a3f7.pdf", "weekendSourceUrl": "https://vip.e-ms.com.tw/vipms/RemindersEN", "pageDate": "2024.10.01"}, {"category": "自費健檢", "name": "高階（女）", "feeText": "56,000元", "fee": 56000, "weekend": "僅平日", "weekendNote": "敏盛精準醫學健診中心（體系頁）週一至週五08:30-17:00，例假日除外；大園勞工體檢時間未公布", "summary": "", "note": "同頁同一系列一併列出。；敏盛體系健診中心（經國路）方案表，未明示適用大園分院；未查到大園勞工費用", "status": "有公布費用", "sourceType": "官方", "sourceTitle": "健康檢查檢查方案表", "sourceUrl": "https://vip.e-ms.com.tw/upload/htmlConten/775cb217-e2b1-4f59-9b07-91921d33a3f7.pdf", "weekendSourceUrl": "https://vip.e-ms.com.tw/vipms/RemindersEN", "pageDate": "2024.10.01"}, {"category": "自費健檢", "name": "全方位（男）", "feeText": "100,000元", "fee": 100000, "weekend": "僅平日", "weekendNote": "敏盛精準醫學健診中心（體系頁）週一至週五08:30-17:00，例假日除外；大園勞工體檢時間未公布", "summary": "", "note": "同頁同一系列一併列出，二日。；敏盛體系健診中心（經國路）方案表，未明示適用大園分院；未查到大園勞工費用", "status": "有公布費用", "sourceType": "官方", "sourceTitle": "健康檢查檢查方案表", "sourceUrl": "https://vip.e-ms.com.tw/upload/htmlConten/775cb217-e2b1-4f59-9b07-91921d33a3f7.pdf", "weekendSourceUrl": "https://vip.e-ms.com.tw/vipms/RemindersEN", "pageDate": "2024.10.01"}, {"category": "自費健檢", "name": "全方位（女）", "feeText": "106,000元", "fee": 106000, "weekend": "僅平日", "weekendNote": "敏盛精準醫學健診中心（體系頁）週一至週五08:30-17:00，例假日除外；大園勞工體檢時間未公布", "summary": "", "note": "同頁同一系列一併列出，二日。；敏盛體系健診中心（經國路）方案表，未明示適用大園分院；未查到大園勞工費用", "status": "有公布費用", "sourceType": "官方", "sourceTitle": "健康檢查檢查方案表", "sourceUrl": "https://vip.e-ms.com.tw/upload/htmlConten/775cb217-e2b1-4f59-9b07-91921d33a3f7.pdf", "weekendSourceUrl": "https://vip.e-ms.com.tw/vipms/RemindersEN", "pageDate": "2024.10.01"}]}, {"code": "1532070019", "name": "大明醫院", "phone": "(03)3202792", "address": "桃園市龜山區龜山里萬壽路二段９６４號、９６６號", "district": "龜山區", "lat": 24.99536, "lng": 121.33781, "plans": [{"category": "勞工一般健檢", "name": "一般勞工體檢", "feeText": "未公布", "fee": null, "weekend": "未公布", "weekendNote": "官方首頁僅公布門診時間：星期一至星期五08:00〜21:00、星期六08:00〜12:00，星期日為UCC輕急症中心08:00〜24:00；未公布一般勞工體檢或健康檢查本身可於週六、週日辦理的時間。官方「大明醫院體檢項目及收費調整預告」亦未載健檢辦理時段。第三方網站所載週六體檢時段屬駕照體檢彙整，非勞工健檢，未採用判定。", "summary": "", "note": "已知摘要費用未公布；官方2026年11月10日體檢項目及收費調整預告僅稱自115年12月1日起調整一般勞工體檢及部分自費項目，明細另行公告，未公布金額。；官方公告自115/12/1調整項目及收費，明細另行公告", "status": "有方案未公布費用", "sourceType": "官方", "sourceTitle": "大明醫院體檢項目及收費調整預告", "sourceUrl": "https://www.daming-hospital.com/announcement/%E5%A4%A7%E6%98%8E%E9%86%AB%E9%99%A2%E9%AB%94%E6%AA%A2%E9%A0%85%E7%9B%AE%E5%8F%8A%E6%94%B6%E8%B2%BB%E8%AA%BF%E6%95%B4%E9%A0%90%E5%91%8A", "weekendSourceUrl": "https://www.daming-hospital.com/", "pageDate": "2026-11-10"}]}, {"code": "1532091081", "name": "龍潭敏盛醫院", "phone": "(03)4799099", "address": "桃園市龍潭區中豐路168號", "district": "龍潭區", "lat": 24.87494, "lng": 121.21392, "plans": [{"category": "勞工一般健檢", "name": "勞工一般體格（健康）檢查", "feeText": "未公布", "fee": null, "weekend": "僅平日", "weekendNote": "醫院官方Facebook健檢服務貼文列勞工一般體格（健康）檢查、自費套組健康檢查、公教人員健康檢查等項目，營業時間為週一至週五08:30-16:30，需預約；未列週六、週日健檢時段。第三方特約體檢資料亦載週三、四、五09:00-10:30及週一、三、五14:00-15:30，另一第三方資料明載週六、週日休診，互相佐證為僅平日。", "summary": "", "note": "已知摘要及官方貼文均未公布費用；第三方列龍潭服務項目未列費用；經國院區費用未套用", "status": "有方案未公布費用", "sourceType": "第三方轉載", "sourceTitle": "桃園敏盛醫院勞工體檢費用解析-UpToGo", "sourceUrl": "https://uptogo.com.tw/%E8%81%B7%E5%A0%B4/%E6%A1%83%E5%9C%92%E6%95%8F%E7%9B%9B%E9%86%AB%E9%99%A2%E5%8B%9E%E5%B7%A5%E9%AB%94%E6%AA%A2%E8%B2%BB%E7%94%A8%EF%BC%9F/", "weekendSourceUrl": "https://www.facebook.com/groups/1923792667874785/permalink/4178905399030156/", "pageDate": "2026-06-06"}, {"category": "自費健檢", "name": "自費套組健康檢查", "feeText": "未公布", "fee": null, "weekend": "僅平日", "weekendNote": "醫院官方Facebook健檢服務貼文列勞工一般體格（健康）檢查、自費套組健康檢查、公教人員健康檢查等項目，營業時間為週一至週五08:30-16:30，需預約；未列週六、週日健檢時段。第三方特約體檢資料亦載週三、四、五09:00-10:30及週一、三、五14:00-15:30，另一第三方資料明載週六、週日休診，互相佐證為僅平日。", "summary": "", "note": "已知摘要及官方貼文均未公布費用；第三方列龍潭服務項目未列費用；經國院區費用未套用", "status": "有方案未公布費用", "sourceType": "第三方轉載", "sourceTitle": "桃園敏盛醫院勞工體檢費用解析-UpToGo", "sourceUrl": "https://uptogo.com.tw/%E8%81%B7%E5%A0%B4/%E6%A1%83%E5%9C%92%E6%95%8F%E7%9B%9B%E9%86%AB%E9%99%A2%E5%8B%9E%E5%B7%A5%E9%AB%94%E6%AA%A2%E8%B2%BB%E7%94%A8%EF%BC%9F/", "weekendSourceUrl": "https://www.facebook.com/groups/1923792667874785/permalink/4178905399030156/", "pageDate": "2026-06-06"}, {"category": "公教健檢", "name": "公教人員健康檢查", "feeText": "未公布", "fee": null, "weekend": "僅平日", "weekendNote": "醫院官方Facebook健檢服務貼文列勞工一般體格（健康）檢查、自費套組健康檢查、公教人員健康檢查等項目，營業時間為週一至週五08:30-16:30，需預約；未列週六、週日健檢時段。第三方特約體檢資料亦載週三、四、五09:00-10:30及週一、三、五14:00-15:30，另一第三方資料明載週六、週日休診，互相佐證為僅平日。", "summary": "", "note": "已知摘要及官方貼文均未公布費用；第三方列龍潭服務項目未列費用；經國院區費用未套用", "status": "有方案未公布費用", "sourceType": "第三方轉載", "sourceTitle": "桃園敏盛醫院勞工體檢費用解析-UpToGo", "sourceUrl": "https://uptogo.com.tw/%E8%81%B7%E5%A0%B4/%E6%A1%83%E5%9C%92%E6%95%8F%E7%9B%9B%E9%86%AB%E9%99%A2%E5%8B%9E%E5%B7%A5%E9%AB%94%E6%AA%A2%E8%B2%BB%E7%94%A8%EF%BC%9F/", "weekendSourceUrl": "https://www.facebook.com/groups/1923792667874785/permalink/4178905399030156/", "pageDate": "2026-06-06"}]}, {"code": "1532100012", "name": "新永和醫院", "phone": "034220606", "address": "桃園市平鎮區延平路一段８１號", "district": "平鎮區", "lat": 24.95153, "lng": 121.2196, "plans": [{"category": "", "name": "", "feeText": "", "fee": null, "weekend": "未公布", "weekendNote": "未查得官方健檢中心/勞工體檢/自費健檢服務時間公布，已知摘要為未見公布、體檢暫停公告。僅查得一般門診時刻表（週六、週日有有限門診，週日部分醫師需醫師預約），門診時間不等於健檢可辦；第三方特約體檢清單列普通體檢週一、二、四、五09:00-10:50及週一、三、五14:00-15:50，腹部/心臟超音波暫停，但非官方健檢頁，不能據此斷言假日健檢可否辦理。", "summary": "", "note": "官網有體檢暫停公告（12月）", "status": "未見公布", "sourceType": "官方", "sourceTitle": "體檢暫停公告(12月)", "sourceUrl": "https://www.hsinyungho.com.tw/h/NewsInfo?cont=511863&key=9zr7q", "weekendSourceUrl": "https://www.yegi888.url.tw/wp-content/uploads/體檢醫院基本資料.pdf", "pageDate": "2025/12/08"}]}, {"code": "1532101091", "name": "陽明醫院", "phone": "03-4929929", "address": "桃園市平鎮區延平路二段５６號", "district": "平鎮區", "lat": 24.95008, "lng": 121.21231, "plans": [{"category": "", "name": "", "feeText": "", "fee": null, "weekend": "僅平日", "weekendNote": "第三方體檢醫院查詢頁載明陽明醫院（桃園）檢查時間為週一～週五 AM 8:30-12:00、PM14:00-15:00，週六、週日、國定假日暫停體檢服務；官方健檢時間未查得，此判定係採用第三方來源，建議以健檢諮詢專線再確認。", "summary": "", "note": "官網僅健檢諮詢專線總機轉119", "status": "未見公布", "sourceType": "官方", "sourceTitle": "平鎮陽明醫院", "sourceUrl": "http://www.yangminpj.com.tw/serviceknow.html", "weekendSourceUrl": "https://online.pcalife.com.tw/cwsol/plmec001", "pageDate": ""}]}, {"code": "3532018619", "name": "福祐診所", "phone": "03-3612929", "address": "桃園市桃園區桃鶯路473號3樓", "district": "桃園區", "lat": 24.97465, "lng": 121.32426, "plans": [{"category": "勞工一般健檢", "name": "勞工健康檢查", "feeText": "未公布", "fee": null, "weekend": "未公布", "weekendNote": "健檢本身之週六/週日辦理時間未公布。官方Facebook貼文僅公告勞工健康檢查開跑（一般勞工、餐飲人員、長照人員），需空腹8小時，可電話03-361-2929或官方LINE預約，未寫健檢服務星期與時段。僅查得一般門診週六上午看診（第三方診療時間表：週六上午看診、下午/晚上休診，週日休診），門診時間不等於健檢時間，故標未公布。", "summary": "", "note": "費用未公布；官方Facebook貼文列一般勞工、餐飲人員、長照人員三類健檢項目，未公布各方案費用；未公布勞工/自費套餐費用", "status": "有方案未公布費用", "sourceType": "官方", "sourceTitle": "福祐診所", "sourceUrl": "https://www.fuynmedical.com/", "weekendSourceUrl": "https://www.facebook.com/foryou473/posts/pfbid0WEMcCDd3wPQ7Y53XJBgSHEgQy8Jd1szWcJttKCA5X1g3JTo9EHowp5QHrSE9LKr7l", "pageDate": ""}]}, {"code": "3532027163", "name": "敦仁診所", "phone": "(03)4333888", "address": "桃園市中壢區忠孝路１４號1樓、１６號1樓、１８號1樓及20號１樓與2樓", "district": "中壢區", "lat": 24.97282, "lng": 121.25696, "plans": [{"category": "勞工一般健檢", "name": "一般勞工體檢（方案A）", "feeText": "1,000元", "fee": 1000, "weekend": "未公布", "weekendNote": "官方未公布勞工體檢專屬時間；自費/合約健檢週一至週六（第三方），勞工是否適用未確認", "summary": "理學、血液常規、尿液、肝腎、尿酸、總蛋白、白蛋白、飯前血糖、血脂、胸部X光", "note": "已知摘要勞工1000元；第三方頁面稱方案A一般勞工體檢1,000元，官方網站未查得此價格；免預約空腹8小時，約7工作天報告；同頁FAQ另載900元，不一致", "status": "有公布費用", "sourceType": "官方", "sourceTitle": "桃園/中壢勞工體檢-敦仁診所", "sourceUrl": "https://info.antifat.com.tw/383/", "weekendSourceUrl": "https://web2.yzu.edu.tw/profit-2024/index.php/zh/component/content/article/news-202412301631?Itemid=347&catid=9", "pageDate": "2026-10-21"}, {"category": "勞工一般健檢", "name": "勞工供膳體檢（方案B）", "feeText": "1,500元", "fee": 1500, "weekend": "未公布", "weekendNote": "官方未公布勞工體檢專屬時間；自費/合約健檢週一至週六（第三方），勞工是否適用未確認", "summary": "一般勞工項目＋傷寒糞便培養、A肝IgM/IgG", "note": "已知摘要加供膳1500元；第三方頁面稱方案B勞工供膳體檢1,500元，含一般項目並加驗傷寒與A型肝炎，官方網站未查得此價格；同頁FAQ另載1,400元，不一致", "status": "有公布費用", "sourceType": "官方", "sourceTitle": "桃園/中壢勞工體檢-敦仁診所", "sourceUrl": "https://info.antifat.com.tw/383/", "weekendSourceUrl": "https://web2.yzu.edu.tw/profit-2024/index.php/zh/component/content/article/news-202412301631?Itemid=347&catid=9", "pageDate": "2026-10-21"}]}, {"code": "3532040438", "name": "姜博文診所", "phone": "032714921", "address": "桃園市楊梅區永美路335號1樓、2樓", "district": "楊梅區", "lat": 24.91708, "lng": 121.18196, "plans": [{"category": "勞工一般健檢", "name": "勞工體檢", "feeText": "1,500元", "fee": 1500, "weekend": "未公布", "weekendNote": "官方勞工體檢頁未公布星期；保險體檢週六08:00-11:00（第三方），勞工是否適用未確認", "summary": "病史調查、身高體重腰圍血壓、視力辨色聽力、血液、肝腎、血脂、飯前血糖、尿蛋白/潛血、胸部X光", "note": "官方勞工體檢頁明載體檢費用為1,500元，加驗其他項目另計；檢查前空腹8小時，須7個工作天後提供報告。；7工作天報告；官方稱符合2027勞檢新制", "status": "有公布費用", "sourceType": "官方", "sourceTitle": "勞工體檢-姜博文診所", "sourceUrl": "https://drchiang.tongxin.com.tw/syncordia/?m=health_main&news_level=3&news_no=12", "weekendSourceUrl": "https://online.pcalife.com.tw/cwsol/plmec001", "pageDate": ""}]}, {"code": "3532051785", "name": "晨新診所", "phone": "(03)3222232", "address": "桃園市蘆竹區中正路３５７號一．二．三樓", "district": "蘆竹區", "lat": 25.04897, "lng": 121.29101, "plans": [{"category": "其他", "name": "一般體檢", "feeText": "未公布", "fee": null, "weekend": "六日皆可", "weekendNote": "第三方特約體檢院所清單（115年11月17日版）載明體檢時間為週一至週日08:15-11:00，體檢項目含普通體檢、尿液常規、靜止心電圖、胸部X光及生化血液檢查，故週六、週日上午皆可辦理一般體檢；清單未註明需預約，並提醒避免訊息未及時更新，體檢前先去電院所確認服務狀況。", "summary": "", "note": "已知摘要為一般體檢未公布費用，查證頁面亦未見費用，故fee_ntd填null。；未公布勞工/自費/公教費用", "status": "有方案未公布費用", "sourceType": "官方", "sourceTitle": "晨新診所家醫科門診時間表", "sourceUrl": "https://csclinic.pixnet.net/blog/posts/10173971657", "weekendSourceUrl": "https://www.yegi888.url.tw/wp-content/uploads/體檢醫院基本資料.pdf", "pageDate": "2014-08-15"}]}, {"code": "3532052693", "name": "南崁桃庚診所", "phone": "03-3118119", "address": "桃園市蘆竹區南竹路二段5號1樓及夾層.2樓", "district": "蘆竹區", "lat": 25.03427, "lng": 121.27969, "plans": [{"category": "自費健檢", "name": "桃庚基礎守護方案", "feeText": "1,500元", "fee": 1500, "weekend": "未公布", "weekendNote": "官方健檢方案頁（桃庚基礎守護方案、菁英守護代謝全方位）僅寫提供南崁桃庚診所預約檢查、空腹至少8小時，未公布健檢本身的服務星期/時段；官方門診時間表僅為一般門診：南崁桃庚週六上午8:30-12:00、下午（週六午診調整為13:30-16:30）有診，週日全日休診，門診時間不等於健檢可辦理，故假日健檢未公布。", "summary": "問診、眼科聽力初篩、血液常規13項、肝腎、三高代謝、尿液16項、胸部X光、報告書", "note": "官方方案頁明寫專屬自費專案價$1,500，提供南崁桃庚診所預約檢查，空腹至少8小時。；未查得勞工健檢公布費用", "status": "有公布費用", "sourceType": "官方", "sourceTitle": "桃庚醫療事業群健康檢查", "sourceUrl": "https://www.drkidney.com.tw/article_d.php?lang=tw&tb=3&id=297", "weekendSourceUrl": "http://www.drkidney.com.tw/edcontent_d.php?lang=tw&tb=16&id=1464", "pageDate": "2026-05-29"}, {"category": "自費健檢", "name": "菁英守護代謝全方位", "feeText": "3,500元", "fee": 3500, "weekend": "未公布", "weekendNote": "官方健檢方案頁（桃庚基礎守護方案、菁英守護代謝全方位）僅寫提供南崁桃庚診所預約檢查、空腹至少8小時，未公布健檢本身的服務星期/時段；官方門診時間表僅為一般門診：南崁桃庚週六上午8:30-12:00、下午（週六午診調整為13:30-16:30）有診，週日全日休診，門診時間不等於健檢可辦理，故假日健檢未公布。", "summary": "問診、眼科聽力、腹部及性別超音波、完整血脂、hs-CRP、CPK、肝腎、血液/尿液、胸部X光、報告書", "note": "官方方案頁明寫專屬自費專案價$3,500，提供南崁桃庚診所預約檢查，空腹至少8小時。", "status": "有公布費用", "sourceType": "官方", "sourceTitle": "桃庚醫療事業群健康檢查", "sourceUrl": "https://www.drkidney.com.tw/article_d.php?lang=tw&tb=3&id=297", "weekendSourceUrl": "http://www.drkidney.com.tw/edcontent_d.php?lang=tw&tb=16&id=1464", "pageDate": "2026-05-29"}]}, {"code": "3532071803", "name": "大魏診所", "phone": "(03)3596838", "address": "桃園市龜山區萬壽路二段1102號1、2樓", "district": "龜山區", "lat": 24.99416, "lng": 121.33423, "plans": [{"category": "勞工一般健檢", "name": "勞工體檢", "feeText": "未公布", "fee": null, "weekend": "週六可", "weekendNote": "勞工體檢週六08:00-12:00，週日休診（第三方轉載）", "summary": "", "note": "", "status": "有方案未公布費用", "sourceType": "無", "sourceTitle": "", "sourceUrl": "", "weekendSourceUrl": "https://www.top-rated.online/cities/Taoyuan+City/place/p/12803383/%E5%A4%A7%E9%AD%8F%E8%A8%BA%E6%89%80%EF%BC%BB%E9%96%80%E8%A8%BA%E6%99%82%E9%96%93%EF%BC%BD%E6%98%9F%E6%9C%9F%E4%B8%80%EF%BD%9E%E6%98%9F%E6%9C%9F%E5%85%AD%E6%97%A9%E4%B8%8A8%E9%BB%9E%EF%BD%9E%E6%99%9A%E4%B8%8A9%3A30%E6%98%9F%E6%9C%9F%E6%97%A5%E4%BC%91%E8%A8%BA%E3%80%82%EF%BC%BB%E9%AB%94%E6%AA%A2%E6%99%82%E9%96%93%EF%BC%BD%E6%98%9F%E6%9C%9F%E4%B8%80%E8%87%B3%E6%98%9F%E6%9C%9F%E4%BA%94%EF%BC%8C%E6%97%A9%E4%B8%8A8%E9%BB%9E%E5%88%B0%E6%99%9A%E4%B8%8A%E5%85%AD%E9%BB%9E%EF%BC%8C%E6%98%9F%E6%9C%9F%E5%85%AD%E6%97%A9%E4%B8%8A8%E9%BB%9E%E8%87%B3%E4%B8%AD%E5%8D%8812%E9%BB%9E", "pageDate": ""}]}, {"code": "3532091805", "name": "國家中山科學研究院石園診所", "phone": "03-4712201", "address": "桃園市龍潭區文化路6巷３５號１樓至３樓", "district": "龍潭區", "lat": 24.83887, "lng": 121.24146, "plans": [{"category": "勞工一般健檢", "name": "勞工一般健檢", "feeText": "未公布", "fee": null, "weekend": "僅平日", "weekendNote": "勞工健檢週一至週五08:00-11:00；週六僅一般門診，未寫健檢可辦", "summary": "", "note": "已知摘要費用未公布，本次搜尋未查得官方方案名稱與費用；官方頁開啟失敗，未能核對內文是否載費用", "status": "有方案未公布費用", "sourceType": "官方", "sourceTitle": "勞工一般體格及健康檢查-石園聯合診所", "sourceUrl": "https://www.shiyuanpolyclinic.com/health/155", "weekendSourceUrl": "https://www.shiyuanpolyclinic.com/health/155", "pageDate": "2018-03-07"}]}];
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c =>
+  ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+const districts = [...new Set(DATA.map(d => d.district).filter(Boolean))].sort();
+$("district").innerHTML = '<option value="">全部行政區</option>' +
+  districts.map(d => `<option>${esc(d)}</option>`).join("");
+const categories = [...new Set(DATA.flatMap(d => d.plans.map(p => p.category)).filter(Boolean))];
+$("category").innerHTML = '<option value="">全部類別</option>' +
+  categories.map(c => `<option>${esc(c)}</option>`).join("");
+$("totalInst").textContent = DATA.length;
+
+function weekendMatch(plan, sel){
+  if(!sel) return true;
+  if(sel === "sat") return plan.weekend === "週六可" || plan.weekend === "六日皆可";
+  if(sel === "sun") return plan.weekend === "週日可" || plan.weekend === "六日皆可";
+  if(sel === "weekday") return plan.weekend === "僅平日";
+  if(sel === "unknown") return plan.weekend === "未公布";
+  return true;
+}
+function feeMatch(plan, sel){
+  if(!sel) return true;
+  if(sel === "none") return plan.fee === null;
+  if(plan.fee === null) return false;
+  const [lo, hi] = sel.split("-").map(Number);
+  return plan.fee >= lo && plan.fee <= hi;
+}
+function planMatches(inst, plan, f){
+  if(f.category && plan.category !== f.category) return false;
+  if(!weekendMatch(plan, f.weekend)) return false;
+  if(!feeMatch(plan, f.fee)) return false;
+  if(f.q){
+    const hay = [inst.name, inst.address, inst.district, plan.category, plan.name,
+                 plan.summary].join(" ");
+    if(!hay.includes(f.q)) return false;
+  }
+  return true;
+}
+function currentFilters(){
+  return { q: $("q").value.trim(), district: $("district").value,
+           category: $("category").value, weekend: $("weekend").value,
+           fee: $("fee").value };
+}
+function filtered(){
+  const f = currentFilters();
+  return DATA
+    .filter(d => !f.district || d.district === f.district)
+    .map(d => ({ inst: d, plans: d.plans.filter(p => planMatches(d, p, f)) }))
+    .filter(x => x.plans.length > 0);
+}
+function weekendBadge(w){
+  if(w === "週六可" || w === "六日皆可" || w === "週日可")
+    return `<span class="badge sat">${esc(w)}</span>`;
+  if(w === "僅平日") return `<span class="badge weekday">僅平日</span>`;
+  return `<span class="badge unknown">假日未公布</span>`;
+}
+function planHtml(p){
+  const fee = p.fee !== null ? p.fee.toLocaleString() + " 元"
+    : (p.feeText || "未公布費用");
+  const src = p.sourceUrl
+    ? ` <a href="${esc(p.sourceUrl)}" target="_blank" rel="noopener">來源</a>` : "";
+  const note = [p.weekendNote, p.note].filter(Boolean).join(" ");
+  return `<div class="plan"><div class="pname">
+      <span class="pcat">${esc(p.category || "—")}</span> ${esc(p.name || "（方案名稱未公布）")}${src}
+      ${note ? `<div class="pnote">${esc(note)}</div>` : ""}
+    </div>
+    <div class="pfee">${esc(fee)}<div class="pweek">${esc(p.weekend)}</div></div></div>`;
+}
+let selectedCode = null;
+function renderList(rows){
+  const planCount = rows.reduce((n, x) => n + x.plans.length, 0);
+  $("count").innerHTML = `符合 <b>${rows.length}</b> 家院所、<b>${planCount}</b> 個方案`;
+  if(!rows.length){
+    $("list").innerHTML = '<div class="empty">沒有符合條件的院所或方案。<br>請放寬篩選條件再試一次。</div>';
+    return;
+  }
+  $("list").innerHTML = rows.map(({inst, plans}) => {
+    const badges = [...new Set(plans.map(p => p.weekend))].map(weekendBadge).join("");
+    const mapsUrl = "https://www.google.com/maps/search/?api=1&query=" +
+      encodeURIComponent(inst.name + " " + inst.address);
+    return `<article class="card ${inst.code === selectedCode ? "active" : ""}"
+        data-code="${esc(inst.code)}" tabindex="0">
+      <h3>${esc(inst.name)}</h3>
+      <div class="addr">${esc(inst.address)}<br>電話：${esc(inst.phone)}</div>
+      <span class="badge district">${esc(inst.district)}</span>${badges}
+      <div class="links">
+        <a href="tel:${esc(inst.phone.replace(/[^0-9+]/g, ""))}">撥打電話</a>
+        <a href="${mapsUrl}" target="_blank" rel="noopener">路線規劃</a>
+      </div>
+      <div class="plans">${plans.map(planHtml).join("")}</div>
+    </article>`;
+  }).join("");
+  document.querySelectorAll(".card").forEach(card => {
+    card.addEventListener("click", e => {
+      if(e.target.closest("a")) return;
+      focusInstitution(card.dataset.code, true);
+    });
+  });
+}
+
+/* ---- Map: blue-block style like a printed city plan ---- */
+const map = new maplibregl.Map({
+  container: "map",
+  style: "https://tiles.openfreemap.org/styles/liberty",
+  center: [121.27, 24.97],
+  zoom: 10.4,
+  attributionControl: { compact: true }
+});
+map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
+map.on("load", () => {
+  const style = map.getStyle();
+  for(const layer of style.layers){
+    const id = layer.id.toLowerCase();
+    try{
+      if(layer.type === "background")
+        map.setPaintProperty(layer.id, "background-color", "#eef2fc");
+      else if(id.includes("building"))
+        map.setPaintProperty(layer.id, "fill-color", "#2b4acb");
+      else if(id.includes("water"))
+        map.setPaintProperty(layer.id, "fill-color", "#b9cffb");
+      else if(id.includes("park") || id.includes("green") || id.includes("wood") ||
+              id.includes("grass") || id.includes("landcover"))
+        map.setPaintProperty(layer.id, "fill-color", "#dbe6ff");
+      else if(layer.type === "line" && (id.includes("road") || id.includes("street") ||
+              id.includes("highway") || id.includes("path") || id.includes("bridge") ||
+              id.includes("tunnel")))
+        map.setPaintProperty(layer.id, "line-color",
+          id.includes("casing") || id.includes("outline") ? "#c3d0f2" : "#ffffff");
+      else if(layer.type === "symbol")
+        map.setPaintProperty(layer.id, "text-color", "#44578a");
+    }catch(e){ /* layer without that paint property */ }
+  }
+  refresh();
+});
+
+const markers = new Map();
+function popupHtml(inst, plans){
+  const feeList = plans.filter(p => p.fee !== null).map(p => p.fee);
+  const feeText = feeList.length
+    ? "公布費用 " + Math.min(...feeList).toLocaleString() +
+      (Math.max(...feeList) !== Math.min(...feeList)
+        ? "–" + Math.max(...feeList).toLocaleString() : "") + " 元"
+    : "費用未公布";
+  const weekend = [...new Set(plans.map(p => p.weekend))].join("、");
+  return `<div class="popup"><h3>${esc(inst.name)}</h3>
+    <p>${esc(inst.address)}</p>
+    <p class="muted">電話：${esc(inst.phone)}</p>
+    <p>${esc(feeText)}<br>假日健檢：${esc(weekend)}</p>
+    <p class="muted">方案、時段與費用僅供參考，請以院所公告為準。</p></div>`;
+}
+function renderMarkers(rows){
+  const visible = new Set(rows.map(x => x.inst.code));
+  for(const [code, m] of markers){
+    if(!visible.has(code)){ m.marker.remove(); markers.delete(code); }
+  }
+  for(const {inst, plans} of rows){
+    let entry = markers.get(inst.code);
+    if(!entry){
+      const el = document.createElement("div");
+      el.className = "pin" + (plans.some(p =>
+        ["週六可","六日皆可","週日可"].includes(p.weekend)) ? " weekend" : "");
+      el.title = inst.name;
+      const marker = new maplibregl.Marker({ element: el, anchor: "bottom" })
+        .setLngLat([inst.lng, inst.lat]).addTo(map);
+      el.addEventListener("click", () => focusInstitution(inst.code, false));
+      entry = { marker, el, popup: new maplibregl.Popup({ offset: 24, maxWidth: "320px" }) };
+      markers.set(inst.code, entry);
+    }
+    entry.popup.setHTML(popupHtml(inst, plans));
+    entry.el.classList.toggle("selected", inst.code === selectedCode);
+  }
+}
+function focusInstitution(code, fly){
+  selectedCode = code;
+  const inst = DATA.find(d => d.code === code);
+  if(!inst) return;
+  document.querySelectorAll(".card").forEach(c =>
+    c.classList.toggle("active", c.dataset.code === code));
+  const card = document.querySelector(`.card[data-code="${code}"]`);
+  if(card) card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  const entry = markers.get(code);
+  if(entry){
+    entry.el.classList.add("selected");
+    if(fly) map.flyTo({ center: [inst.lng, inst.lat], zoom: Math.max(map.getZoom(), 13.5) });
+    entry.popup.setLngLat([inst.lng, inst.lat]).addTo(map);
+  }
+}
+function refresh(){
+  const rows = filtered();
+  renderList(rows);
+  if(map.loaded()) renderMarkers(rows);
+}
+for(const id of ["q","district","category","weekend","fee"])
+  $(id).addEventListener("input", refresh);
+$("reset").addEventListener("click", () => {
+  for(const id of ["q","district","category","weekend","fee"]) $(id).value = "";
+  selectedCode = null;
+  refresh();
+  map.flyTo({ center: [121.27, 24.97], zoom: 10.4 });
+});
+refresh();
+</script>
+</body>
+</html>
