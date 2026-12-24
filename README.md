@@ -15,3 +15,5 @@
 官方查詢：[勞工體格及健康檢查認可醫療機構查詢](https://hrpts.osha.gov.tw/Home/CertifiedHospInfoSearch)
 
 地圖資料 © OpenStreetMap contributors。
+
+資料每季更新一次。
