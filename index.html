@@ -356,8 +356,7 @@ map.on("load", () => {
         map.setPaintProperty(layer.id, "fill-color", "#2b4acb");
       else if(id.includes("water"))
         map.setPaintProperty(layer.id, "fill-color", "#b9cffb");
-      else if(id.includes("park") || id.includes("green") || id.includes("wood") ||
-              id.includes("grass") || id.includes("landcover"))
+      else if(layer.type === "fill")
         map.setPaintProperty(layer.id, "fill-color", "#dbe6ff");
       else if(layer.type === "line" && (id.includes("road") || id.includes("street") ||
               id.includes("highway") || id.includes("path") || id.includes("bridge") ||
