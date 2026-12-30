@@ -353,8 +353,8 @@ map.on("load", () => {
       if(layer.type === "background")
         map.setPaintProperty(layer.id, "background-color", "#eef2fc");
       else if(id.includes("building")){
-        map.setPaintProperty(layer.id, "fill-color", "#a9bff2");
-        map.setPaintProperty(layer.id, "fill-extrusion-color", "#a9bff2");
+        try{ map.setPaintProperty(layer.id, "fill-extrusion-color", "#a9bff2"); }catch(e){}
+        try{ map.setPaintProperty(layer.id, "fill-color", "#a9bff2"); }catch(e){}
       }
       else if(id.includes("water"))
         map.setPaintProperty(layer.id, "fill-color", "#b9cffb");
